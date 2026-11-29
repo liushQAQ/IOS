@@ -1,23 +1,23 @@
 {
-  "version": "2.2.28",
-  "build": 185,
-  "updated_at": "2026-11-29 11:51:45",
-  "title": "v2.2.28(185) 巨魔唤起根修+侧边栏重叠修复正式生效",
-  "changelog": "1. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n2. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)\n3. 修复了侧边栏背景模块重叠和点外部关闭的问题 (2.2.27)\n4. 修复了打开时偶尔提示网络连接中断的问题 (2.2.27)\n5. 修复了zcode页面滚动时内容突然上跳的问题 (2.2.26)\n6. 修复了弹卡限高失效导致页面被压半截的问题 (2.2.25)",
-  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.28/DSHios-public-2.2.28-185.tipa",
-  "tipa_mirrors": [
-    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.28/DSHios-public-2.2.28-185.tipa",
-    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.28/releases/DSHios-public-2.2.28-185.tipa",
-    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.28/DSHios-public-2.2.28-185.tipa",
-    "https://github.com/liushQAQ/IOS/releases/download/v2.2.28/DSHios-public-2.2.28-185.tipa",
-    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.28-185.tipa"
-  ],
-  "size_bytes": 4960391,
-  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.28",
-  "md5": "a28489bbfe14b0cb1dd4886e63309251"
+    "version": "2.2.29",
+    "build": 186,
+    "updated_at": "2026-11-29 14:57:12",
+    "title": "v2.2.29(186) 抽屉双层背景根修复正式生效",
+    "changelog": "1. 修复了侧边栏打开时两层背景错位的问题 (2.2.29)\n2. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n3. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)\n4. 修复了侧边栏背景模块重叠和点外部关闭的问题 (2.2.27)\n5. 修复了打开时偶尔提示网络连接中断的问题 (2.2.27)\n6. 修复了zcode页面滚动时内容突然上跳的问题 (2.2.26)",
+    "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+    "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+    "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.29/DSHios-public-2.2.29-186.tipa",
+    "tipa_mirrors": [
+        "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+        "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+        "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+        "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.29/DSHios-public-2.2.29-186.tipa",
+        "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.29/releases/DSHios-public-2.2.29-186.tipa",
+        "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.29/DSHios-public-2.2.29-186.tipa",
+        "https://github.com/liushQAQ/IOS/releases/download/v2.2.29/DSHios-public-2.2.29-186.tipa",
+        "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.29-186.tipa"
+    ],
+    "size_bytes": 4960915,
+    "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.29",
+    "md5": "66e67f7bc90545fa56d9eb6c13cff5e5"
 }
