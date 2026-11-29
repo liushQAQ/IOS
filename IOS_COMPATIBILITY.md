@@ -63,6 +63,10 @@
 - App 内检测更新：自建下载通道（**必须跟随重定向**，根治 TrollStore 下载器 301 报错）+ 下载后直调巨魔本地安装。
 - 更新清单走 `releases/latest.json`（统计网关 /dl/ 对外）。
 - **全部历史构建保留**，严禁覆盖；版本号 = `1.0.x(build)`，build = `github.run_number`。
+- 🔴 **`apple-magnifier://` 的 `open()` 回 true ≠ 巨魔接手**（R102，2026-11-29 v2.2.28）：TrollStore ≥1.3 是「劫持」系统自带的 apple-magnifier 协议，且必须先在 巨魔 → 设置 → Security → **URL Scheme Enabled** 打开并 Rebuild 图标缓存才生效；开关没开时该 scheme 归苹果放大镜组件，`open()` 照样成功 → App 误判已跳转，用户看到「点了没反应」。`trollstore://` 在 TS2 上根本没注册（官方刻意不留独立 scheme 防越狱检测），永远失败。**判据只能是本 App 是否离开前台**（open 后 1.8s 仍 active = 假成功，继续降级）。
+- **本地 `file://` 包绝不能交给 scheme**：沙箱隔离，巨魔进程读不到本 App 的 tmp 文件。可靠路径 = 包落到 `Documents/Updates/`（Info.plist 需 `UIFileSharingEnabled` + `LSSupportsOpeningDocumentsInPlace`）→「文件 → 我的 iPhone → DSHios → Updates」→ 巨魔内 Install App 手选包。
+- **旧版是签名装的（自签/AltStore/Sideloadly）必须先长按删除**，否则巨魔拒绝覆盖别的签名身份，报 **171**。
+- 发版后**必须用网关日志确认设备 build 真的换掉**：`ua=DSHios/<build>` 只读日志即可判定装机成败，严禁把「已发包」当成「已装机」。
 
 ### C8 🔴 WebKitWebProcess 死循环（版本无关，会连坐）
 - DSH 前端偶发死循环烧满 WebKitWebProcess，`evaluateJavaScript` 永久挂起（零注入裸页面也复现，非 App 侧问题）。

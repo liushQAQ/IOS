@@ -12401,32 +12401,41 @@ extension ViewController: UIDocumentInteractionControllerDelegate {
     }
 
     /// 用巨魔（或其分支 apple-magnifier）唤起安装；两个 scheme 都打不开时回落到 App 内极速下载。
+    /// 🔴 R102（2026-11-29，v2.2.28）「无法跳转巨魔安装」根修：
+    ///   旧写法把 `UIApplication.open` 回 true 当成「巨魔接手」。但 TrollStore ≥1.3 是去「劫持」系统自带的
+    ///   apple-magnifier 协议，且必须先在 巨魔 → 设置 → Security → URL Scheme Enabled 打开并 Rebuild 图标缓存
+    ///   才生效；开关没开时这个 scheme 归苹果放大镜组件，open() 照样回 true → App 判定成功 → 既不下载也不
+    ///   提示，用户看到的就是「点了没反应」。`trollstore://` 在 TS2 上根本没注册（官方刻意不留独立 scheme
+    ///   以免被越狱检测识别），永远回 false。唯一硬判据：真被别的 App 接手，本 App 必然离开前台。
     private func openTrollStoreInstall(target: String, fallbackRemote: String, fallbackURL: String?, mirrors: [String] = []) {
         guard let encoded = target.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) else {
             downloadAndInstallTIPA(remoteURLString: fallbackRemote, fallbackURL: fallbackURL, filename: "DSHios-public-latest.tipa", mirrors: mirrors)
             return
         }
+        openTrollStoreScheme(["apple-magnifier://install?url=\(encoded)",
+                              "trollstore://install?url=\(encoded)"],
+                             index: 0, target: target,
+                             fallbackRemote: fallbackRemote, fallbackURL: fallbackURL, mirrors: mirrors)
+    }
 
-        let schemes = [
-            "apple-magnifier://install?url=\(encoded)",
-            "trollstore://install?url=\(encoded)"
-        ]
-
-        var didOpen = false
-        let group = DispatchGroup()
-        for s in schemes {
-            if let u = URL(string: s) {
-                group.enter()
-                UIApplication.shared.open(u, options: [:]) { success in
-                    if success { didOpen = true }
-                    group.leave()
-                }
-            }
+    /// 逐个 scheme 尝试 + 前台态复核：open 回 true 后 1.8 秒本 App 仍在前台 = 假成功，继续降级。
+    private func openTrollStoreScheme(_ schemes: [String], index: Int, target: String,
+                                      fallbackRemote: String, fallbackURL: String?, mirrors: [String]) {
+        guard index < schemes.count, let url = URL(string: schemes[index]) else {
+            downloadAndInstallTIPA(remoteURLString: fallbackRemote, fallbackURL: fallbackURL, filename: "DSHios-public-latest.tipa", mirrors: mirrors)
+            return
         }
-
-        group.notify(queue: .main) { [weak self] in
-            if !didOpen {
-                self?.downloadAndInstallTIPA(remoteURLString: fallbackRemote, fallbackURL: fallbackURL, filename: "DSHios-public-latest.tipa", mirrors: mirrors)
+        UIApplication.shared.open(url, options: [:]) { [weak self] opened in
+            guard let self = self else { return }
+            guard opened else {
+                self.openTrollStoreScheme(schemes, index: index + 1, target: target,
+                                          fallbackRemote: fallbackRemote, fallbackURL: fallbackURL, mirrors: mirrors)
+                return
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                guard UIApplication.shared.applicationState == .active else { return }
+                self.openTrollStoreScheme(schemes, index: index + 1, target: target,
+                                          fallbackRemote: fallbackRemote, fallbackURL: fallbackURL, mirrors: mirrors)
             }
         }
     }
@@ -12551,7 +12560,7 @@ extension ViewController: UIDocumentInteractionControllerDelegate {
                 Self.rememberGoodTipaHost(currentURLString)
                 DispatchQueue.main.async {
                     progressAlert.dismiss(animated: true) {
-                        self?.openDownloadedTIPA(fileURL: destURL)
+                        self?.openDownloadedTIPA(fileURL: destURL, remoteURLString: currentURLString)
                     }
                 }
             }
@@ -12612,18 +12621,62 @@ extension ViewController: UIDocumentInteractionControllerDelegate {
         return ctx.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private func openDownloadedTIPA(fileURL: URL) {
-        // 先尝试通过本地 URL Scheme 唤起巨魔直接安装
-        if let encoded = fileURL.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
-           let tsURL = URL(string: "apple-magnifier://install?url=\(encoded)") {
-            UIApplication.shared.open(tsURL, options: [:]) { [weak self] success in
-                if !success {
-                    self?.presentShareForFile(fileURL)
+    private func openDownloadedTIPA(fileURL: URL, remoteURLString: String) {
+        // 🔴 R102：这里原来先试 apple-magnifier://install?url=file://…，两处必输：
+        //   ① 沙箱隔离，巨魔进程读不到本 App 的 tmp 文件；② 同 R102 假成功陷阱（URL Scheme 开关没开时
+        //   这个 scheme 归苹果放大镜，open() 回 true 但什么都没发生）。改为把已校验的包落到「文件」App
+        //   可见的 Documents/Updates，再给确定性「手选包安装」指引面板。
+        let staged = Self.stageTipaForInstall(fileURL)
+        presentTrollStoreInstallGuide(packageURL: staged ?? fileURL,
+                                      stagedForFiles: staged != nil,
+                                      remoteURLString: remoteURLString)
+    }
+
+    /// 把下载好的包复制到 Documents/Updates/<原文件名>。Info.plist 开了 UIFileSharingEnabled，
+    /// 「文件 → 我的 iPhone → DSHios → Updates」即可看到，巨魔内置选包器能选到。只保留最新一个包。
+    private static func stageTipaForInstall(_ fileURL: URL) -> URL? {
+        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return nil }
+        let dir = docs.appendingPathComponent("Updates", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent(fileURL.lastPathComponent)
+            try? FileManager.default.removeItem(at: dest)
+            try FileManager.default.copyItem(at: fileURL, to: dest)
+            if let olds = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+                for u in olds where u.lastPathComponent != dest.lastPathComponent && u.pathExtension == "tipa" {
+                    try? FileManager.default.removeItem(at: u)
                 }
             }
-        } else {
-            presentShareForFile(fileURL)
+            return dest
+        } catch {
+            return nil
         }
+    }
+
+    private func presentTrollStoreInstallGuide(packageURL: URL, stagedForFiles: Bool, remoteURLString: String) {
+        let name = packageURL.lastPathComponent
+        let location = stagedForFiles
+            ? "包已存到手机本地：\n「文件」App → 我的 iPhone → DSHios → Updates → \(name)"
+            : "包已下载到：\n\(packageURL.path)"
+        let message = location
+            + "\n\n① 长按旧版 DSH 图标 → 删除 App\n   （旧版是签名装的，巨魔不覆盖别的签名，硬装会报 171）"
+            + "\n② 打开巨魔 → Install App → 选中上面这个 \(name) → 装"
+            + "\n③ 装完重开 DSH，侧边栏重叠等修复即生效"
+            + "\n\n【一次性设置，之后才能一键直装】\n巨魔 → 设置 → Security → URL Scheme Enabled 打开 → 点 Rebuild Now"
+        let alert = UIAlertController(title: "📦 包已就绪，请用手选包安装",
+                                      message: message, preferredStyle: .alert)
+        Self.alignAlertMessageLeft(alert)
+        alert.addAction(UIAlertAction(title: "🔄 已开好开关，重试一键唤起巨魔", style: .default) { [weak self] _ in
+            self?.openTrollStoreInstall(target: remoteURLString, fallbackRemote: remoteURLString, fallbackURL: nil, mirrors: [])
+        })
+        alert.addAction(UIAlertAction(title: "📤 分享此包给巨魔", style: .default) { [weak self] _ in
+            self?.presentShareForFile(packageURL)
+        })
+        alert.addAction(UIAlertAction(title: "复制保存路径", style: .default) { _ in
+            UIPasteboard.general.string = packageURL.path
+        })
+        alert.addAction(UIAlertAction(title: "好", style: .cancel))
+        present(alert, animated: true)
     }
 
     private func presentShareForFile(_ fileURL: URL) {

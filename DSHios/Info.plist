@@ -79,6 +79,15 @@
 	<string>2.1.6</string>
 	<key>DSHFeedbackEmail</key>
 	<string>734530963@qq.com</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>apple-magnifier</string>
+		<string>trollstore</string>
+	</array>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>需要访问局域网内的电脑端 DeepSeek Harness 服务与通信接口。</string>
 	<key>NSBonjourServices</key>
