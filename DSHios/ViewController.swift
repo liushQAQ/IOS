@@ -2576,6 +2576,98 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             // 🔴 R81 加固（v2.2.10 全面排查）：一份「用户还在场」的全局授权窗，本层 focus 放行
             //   与长后台 reload 避让共用。切回会话点时点的是会话列表项，不在 composer 卡上，
             //   旧逻辑连「用户刚摸过屏幕」这件事都没记录 → 之后弹层输入框的自动聚焦也一并被吞。
+            // 🔴 R104（v2.2.30）键盘弹不出根修 · 公共判定层：
+            //   旧实现处处依赖官方 CSS Module 哈希类名（uWtHQG_input / VYXhfG_* / bqwvaa_*）。
+            //   DSH 电脑端一换版，哈希前缀全变——2026-11-30 实测 3083：uWtHQG_input 命中 0，
+            //   编辑器实为 QV5bUW_input（contenteditable div，不是 textarea）。于是「手指点在会话框上」
+            //   这件事判不出来 → 授权窗不武装 → 前端 focus() 被吞 + Layer C 当场 blur →
+            //   键盘永远弹不出；老总只能先点「权限」按钮（那一刻点在还活着的卡片节点上，把授权窗顶开）
+            //   才恢复。改为「结构判定 + 触点坐标判定」双通道，不再赌任何哈希类名。
+            function dshComposerRoot() {
+              var s = null;
+              try { s = document.querySelector('[class*="composerStack"]'); } catch (eR0) { }
+              if (s) return s;
+              try {
+                var eds = document.querySelectorAll('[contenteditable="true"], textarea');
+                for (var i = 0; i < eds.length; i++) {
+                  var r = eds[i].getBoundingClientRect();
+                  if (r.width > innerWidth * 0.5 && r.top > innerHeight * 0.42) {
+                    // 🔴 R104 关键：兜底 root 只能「就地取材」向上最多 4 层、且高度不超过半屏。
+                    //   旧写法用 closest('[class*="_card"], [class*="_root"]')——"_root" 会命中
+                    //   应用外壳根节点（它是 document.body 所有子节点的祖先），于是挂在 body 上的
+                    //   任何弹层/抽屉/浮层都被判成「在会话框里」，宽限被到处武装，
+                    //   2.1.1「切会话不自动弹键盘」当场失效（实测 T5/T6 全穿透）。
+                    var node = eds[i], up = 0;
+                    while (node.parentElement && node.parentElement !== document.body && up < 4) {
+                      var nr = node.parentElement.getBoundingClientRect();
+                      if (nr.height > innerHeight * 0.5) break;
+                      node = node.parentElement; up++;
+                    }
+                    return node;
+                  }
+                }
+              } catch (eR1) { }
+              return null;
+            }
+            function dshInComposer(el) {
+              if (!el || !el.nodeType) return false;
+              try { if (el.closest && el.closest('[class*="composerStack"]')) return true; } catch (eC0) { }
+              var root = dshComposerRoot();
+              try { if (root && root.contains && root.contains(el)) return true; } catch (eC1) { }
+              return false;
+            }
+            // 手指是否直接落在「可输入本体」上（弹键盘的正当目标）
+            function dshIsEditable(el) {
+              if (!el || !el.nodeType) return false;
+              try {
+                if (el.isContentEditable === true) return true;
+                var tg = String(el.tagName || '').toLowerCase();
+                if (tg === 'textarea') return true;
+                if (tg === 'input') return !/^(button|submit|checkbox|radio|range|file)$/i.test(el.type || '');
+                if (el.getAttribute && el.getAttribute('contenteditable') === 'true') return true;
+                if (el.getAttribute && el.getAttribute('role') === 'textbox') return true;
+              } catch (eEd) { }
+              return false;
+            }
+            // 触点坐标命中：手指按下去那一刻 e.target 常是刚被 React 换掉的失效节点
+            //（closest 判不中），用坐标反查**当下真正在最上层的那个节点**，重挂载期间也不会丢授权。
+            // 🔴 只认 elementFromPoint 的顶层结果（不是 elementsFromPoint 全列表）：
+            //   否则抽屉/遮罩盖在会话框上方时，点在抽屉上的那一下会穿透误判成「点了会话框」，
+            //   把 2.1.1「切会话不自动弹键盘」的语义顶掉（实测点会话列表项即误武装）。
+            //   透明幽灵层（pointer-events:none）本就不出现在命中结果里，不受影响。
+            function dshTapInComposer(e) {
+              var x = null, y = null;
+              try {
+                var tl = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+                if (tl) { x = tl.clientX; y = tl.clientY; }
+                else if (typeof e.clientX === 'number') { x = e.clientX; y = e.clientY; }
+              } catch (eT0) { }
+              if (typeof x !== 'number') return false;
+              try {
+                // 只认「此刻真正处在最上层」的那个节点：透明幽灵层（pointer-events:none）本就不进命中结果，
+                // 而抽屉/浮层按钮等可交互遮挡物会正确判为「不是会话框」。
+                // 🔴 严禁加「往上/往下挪 2px 再试」这类补偿：实测盖在会话框上的浮层触点会因此穿透武装宽限，
+                //   把 2.1.1「切会话不自动弹键盘」顶掉（点浮层 = 点会话框，键盘照弹）。
+                var top = document.elementFromPoint(x, y);
+                if (top && dshInComposer(top)) return true;
+              } catch (eT1) { }
+              return false;
+            }
+            window.__dshInComposer = dshInComposer;
+            window.__dshTapInComposer = dshTapInComposer;
+            window.__dshComposerRoot = dshComposerRoot;
+            // 现场排障探针（只读，不参与任何判定）：真机报「弹不出键盘」时一眼看出卡在哪一层
+            window.__dshFocusAuth = function() {
+              return {
+                allow: !!allowUserTouchFocus,
+                anyTapAgo: Date.now() - lastAnyTap,
+                authLeft: (window.__dshTouchAuthUntil || 0) - Date.now(),
+                cardLeft: (window.__dshComposerTapUntil || 0) - Date.now(),
+                graceC: !!(window.__dshComposerGrace && window.__dshComposerGrace()),
+                active: (document.activeElement || {}).tagName + '.' + String((document.activeElement || {}).className || '').slice(0, 24)
+              };
+            };
+
             var dshForceSeq = 0;
             function dshForceComposerFocus(seed) {
               var mySeq = ++dshForceSeq;
@@ -2587,20 +2679,16 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                       if (mySeq !== dshForceSeq) return;                     // 有更新的手指动作，本次作废
                       if (document.visibilityState !== 'visible') return;
                       var ae = document.activeElement;
-                      if (ae && ae.tagName) {
-                        var t0 = String(ae.tagName).toLowerCase();
-                        if ((t0 === 'textarea' || t0 === 'input' || ae.isContentEditable === true) &&
-                            ae.closest && ae.closest('[class*="composerStack"], [class*="uWtHQG_input"]')) {
-                          return;                                            // 已经聚焦上了，收工
-                        }
-                      }
+                      // 「已经聚焦上了」必须是聚焦在可输入元素本体，聚焦到卡片里某个按钮不算
+                      if (ae && ae.tagName && dshInComposer(ae) && (ae.isContentEditable === true ||
+                          String(ae.tagName).toLowerCase() === 'textarea' ||
+                          (String(ae.tagName).toLowerCase() === 'input' && !/^(button|submit|checkbox|radio|range|file)$/i.test(ae.type || '')))) return;
                       var host = (seed && seed.isConnected && seed.closest) ? seed : null;
-                      var card = host ? host.closest('[class*="composerStack"], [class*="uWtHQG_input"]') : null;
-                      var root = card || document.querySelector('[class*="composerStack"]') || document.body;
-                      if (!root) return;
+                      var root = (host && (host.closest('[class*="composerStack"]') || dshComposerRoot())) || dshComposerRoot() || document.querySelector('[class*="composerStack"]');
+                      if (!root || root === document.body) return;           // 判不出 composer 就绝不乱聚焦
                       var edit = null;
                       if (root.matches && root.matches('[contenteditable="true"], textarea')) edit = root;
-                      if (!edit) edit = root.querySelector('[class*="uWtHQG_input"][contenteditable="true"], [class*="composerStack"] [contenteditable="true"], [class*="uWtHQG_input"] textarea, [class*="composerStack"] textarea');
+                      if (!edit) edit = root.querySelector('[contenteditable="true"], textarea, [class*="_input"][role="textbox"]');
                       if (!edit) return;
                       if (edit.disabled === true || edit.readOnly === true || (edit.getAttribute && edit.getAttribute('aria-disabled') === 'true')) return;
                       origFocus.call(edit);
@@ -2637,25 +2725,32 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
               // 🔴 R81：只认「真的看得见」的菜单。菜单关闭后节点常留在 DOM 里（display:none /
               //   0 尺寸），旧写法只判存在 → 一旦残留就永久把 composer 触碰判成「误触」并 disarm，
               //   用户之后点会话框永远弹不出键盘（这正是另一条「无法弹键盘」的死路）。
-              var dshMenu = document.querySelector('.VYXhfG_menu');
+              // 🔴 R104（v2.2.30）两条致命处一并修掉：
+              //   ① 判活只认哈希类名 .VYXhfG_menu —— 今日 3083 命中 0，整段形同虚设（换版即失效）；
+              //   ② 判据是「屏幕上有没有菜单开着」，而不是「手指是不是点在菜单里」→ 菜单一开，
+              //      用户点会话框就被 disarm 并 return，键盘永远弹不出。
+              //   现改为：结构判活（role=menu/listbox 或 *_menu 且真的可见、参与布局），
+              //   且**只有手指落在这个可见菜单内部**才让路；点会话框永不再被误杀。
+              var dshMenuHit = false;
               var dshMenuOpen = false;
-              if (dshMenu) {
-                try {
-                  var dshMR = dshMenu.getBoundingClientRect();
-                  var dshMS = getComputedStyle(dshMenu);
-                  // 🔴 R81 加固：必须「真的看得见、且真的参与布局」。display:none 的残留节点
-                  //   旧写法在部分浏览器里 rect 仍非零 → 判成菜单开着 → 用户点会话框被 disarm，
-                  //   于是「切回会话点会话框键盘弹不出」。getClientRects() 为空即彻底不采信。
-                  dshMenuOpen = dshMR.width > 0 && dshMR.height > 0 &&
-                    dshMS.visibility !== 'hidden' && dshMS.display !== 'none' &&
-                    dshMS.opacity !== '0' && dshMenu.getClientRects().length > 0;
-                } catch (eM) { dshMenuOpen = true; }
-              }
-              if (dshMenuOpen) {
-                if (!target.classList.contains('VYXhfG_search') && target.getAttribute('role') !== 'searchbox') {
-                  allowUserTouchFocus = false;
-                  return;
+              try {
+                var dshMcs = document.querySelectorAll('[role="menu"], [role="listbox"], [class*="_menu"]');
+                for (var mi = 0; mi < dshMcs.length; mi++) {
+                  var mc = dshMcs[mi];
+                  var mr = mc.getBoundingClientRect();
+                  var ms = getComputedStyle(mc);
+                  if (!(mr.width > 40 && mr.height > 20 && ms.visibility !== 'hidden' &&
+                        ms.display !== 'none' && ms.opacity !== '0' && mc.getClientRects().length > 0)) continue;
+                  dshMenuOpen = true;
+                  if (mc.contains(target) || (target.closest && target.closest('[role="menu"], [role="listbox"], [class*="_menu"]') === mc)) {
+                    dshMenuHit = true;
+                    break;
+                  }
                 }
+              } catch (eM) { }
+              if (dshMenuHit && !dshIsEditable(target)) {
+                allowUserTouchFocus = false;
+                return;
               }
 
               // 🔴 R81（v2.2.10，老总「会话切出去再点进来（已有待发消息>2）键盘还是弹不出」）：
@@ -2668,22 +2763,26 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
               //        ② 点的是输入框本体时，直接用「未打桩前的原始 focus」强聚焦一次 ——
               //        绕过本层 override / Layer B 原型桩 / Layer C 实例桩，杜绝「前端被拒一次
               //        就不再重试」的死点。
-              var dshCard = target.closest ? target.closest('[class*="composerStack"], [class*="uWtHQG_input"], textarea') : null;
+              // 🔴 R104：命中判定走「结构 + 触点坐标」双通道（旧写法只认哈希类名，换版即全瞎）。
+              var dshCard = dshInComposer(target) || dshTapInComposer(e);
               if (dshCard) {
                 // 点「发送」不算「要输入」：沿用 R54/R76 的抑制窗语义，不武装宽限、不强聚焦
-                var dshSend = target.closest ? target.closest('[aria-label*="发送"], [class*="composerStack"] button[class*="_primary"], [class*="composerStack"] [class*="trailing"] button:last-of-type') : null;
+                // 🔴 R104：旧列表里 [class*="_trailing"] button:last-of-type 在今日 DOM 命中 2 个
+                //   （模型选择器 dms-trigger 与发送钮 QV5bUW_primary）→ 点模型选择器被误判成点发送，
+                //   凭空武装 1200ms 抑制窗。删除该条，只认「发送」语义。
+                var dshSend = target.closest ? target.closest('[aria-label*="发送"], [class*="composerStack"] button[class*="_primary"]') : null;
                 if (dshSend) return;
 
                 allowUserTouchFocus = true;
                 clearTimeout(touchResetTimer);
                 touchResetTimer = setTimeout(function() { allowUserTouchFocus = false; }, 4000);
-
-                // 🔴 R81 加固（v2.2.10 全面排查）：只武装宽限还不够。待发排队/流式回写期间前端
-                //   可能把 composer 的可聚焦态临时屏蔽（用户点了它自己的 onClick 却不 focus），
-                //   于是「点了会话框毫无反应」。这里直接接管：手指落在 composer 卡任何位置（含
-                //   卡片空白、工具行、语音键），就用未打桩的原始 focus 强聚焦一次，并在
-                //   300/800/1600ms 复查（重挂载会换节点、焦点一并丢）；成功聚焦即停，不抢焦点。
-                dshForceComposerFocus(target);
+                // 🔴 R104：把「手指落在会话卡」这件事广播给 Layer B/C（跨 IIFE 只能走 window），
+                //   否则 Layer C 的 focusin 兜不住 React 迟到聚焦，一上来就 blur → 无键盘。
+                window.__dshComposerTapUntil = Date.now() + 4000;
+                if (window.__dshArm) { try { window.__dshArm('A', target); } catch (eA1) { } }
+                // R81：光武装宽限不够——排队/流式回写期间前端可能自己不给 focus（点了会话框毫无反应），
+                // 所以手指落在卡片任何位置就用「未打桩的原始 focus」强聚焦，并在 0/300/800/1600ms 复查。
+                dshForceComposerFocus(target && target.isConnected ? target : null);
                 return;
               }
 
@@ -2714,6 +2813,9 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             }
 
             // 监听用户真人的手指触摸与点击
+            // 🔴 R104：补 pointerdown —— 它在 iOS 上早于 touchstart/click 且必定触发，
+            //   让「用户在场」这件事在重挂载竞态里也不会漏记。
+            document.addEventListener('pointerdown', handleUserTouch, true);
             document.addEventListener('touchstart', handleUserTouch, true);
             document.addEventListener('touchend', handleUserTouch, true);
             document.addEventListener('click', handleUserTouch, true);
@@ -2748,12 +2850,14 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                 //   于是「用户点按钮 → 弹层输入框自动 focus」（会话重命名、搜索、新建文件夹等）
                 //   一律被吞，用户得再点一次输入框。改为：5s 内有过任意手指触摸就放行**非 composer**
                 //   输入框；composer 仍严格等卡命中（保住「切换会话不自动弹键盘」原语义）。
-                var dshInComposer0 = this.closest && this.closest('[class*="composerStack"], [class*="uWtHQG_input"]');
+                var dshInComposer0 = dshInComposer(this);
                 var dshAuthNow = allowUserTouchFocus ||
                   (!dshInComposer0 && Date.now() < (window.__dshTouchAuthUntil || 0));
                 if (!dshAuthNow) {
                   // 严禁脚本自动化弹起虚拟键盘（尤其是切换会话、打开模型菜单、点击+号展开选项时）
                   if (dshInComposer0 || (Date.now() - lastAnyTap) > 800) {
+                    // 仅排障探针存在时才记账（生产环境 __dshVeto 为 undefined，零开销、零行为变化）
+                    if (window.__dshVeto) { try { window.__dshVeto('A', this, dshInComposer0); } catch (eV) { } }
                     return;
                   }
                 }
@@ -3817,8 +3921,19 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                 try {
                   var t = e.target;
                   if (!t || !t.closest) return null;
-                  return t.closest('[aria-label*="发送"], [class*="composerStack"] button[class*="_primary"], [class*="composerStack"] [class*="trailing"] button:last-of-type');
+                  // 🔴 R104（v2.2.30）：删除 [class*="trailing"] button:last-of-type —— 今日 3083 实测该条
+                  //   命中 2 个节点（模型选择器 dms-trigger 与发送钮 QV5bUW_primary），点「模型/权限」
+                  //   会被误判成点发送，凭空武装 1200ms 抑制窗 + focus 桩 → 之后点会话框弹不出键盘。
+                  return t.closest('[aria-label*="发送"], [class*="composerStack"] button[class*="_primary"]');
                 } catch (e0) { return null; }
+              }
+              // 🔴 R104：composer 命中判定统一走 Layer A 的「结构 + 触点坐标」公共层，
+              //   不再依赖官方 CSS Module 哈希类名（uWtHQG_input 换版即失效）。
+              function dshHitComposer(el, e) {
+                try { if (window.__dshInComposer && el && window.__dshInComposer(el)) return true; } catch (e1) { }
+                try { if (window.__dshTapInComposer && window.__dshTapInComposer(e)) return true; } catch (e2) { }
+                try { if (el && el.closest && el.closest('[class*="composerStack"]')) return true; } catch (e3) { }
+                return false;
               }
               function activeBlur() {
                 try {
@@ -3859,6 +3974,7 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                 setTimeout(unpatchAll, 1500);
               }
               function arm() {
+                if (window.__dshVeto) { try { window.__dshVeto('B-arm', null, false); } catch (eV0) { } }
                 suppressUntil = Date.now() + 1200;
                 patchFocus();
                 setTimeout(activeBlur, 120);
@@ -3876,9 +3992,12 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                   //   用户点会话框那一刻点中的节点瞬时不在输入框上，这条判不命中 → 抑制窗整个 1200ms 窗口
                   //   不解防 → 随后前端 refocus 输入框被原型桩拦掉 focus() → 键盘永不弹。
                   //   放宽到命中整张 composer 卡（含输入框、工具栏、卡片空白）：用户点会话框任何部位都当场解防。
+                  // 🔴 R104（v2.2.30）：旧判据写死哈希类名 [class*="uWtHQG_input"]，官方换版后命中 0；
+                  //   且只看 e.target，重挂载瞬间点在已脱离节点上照样判不中 → 抑制窗不解防 →
+                  //   前端 refocus 被桩吞掉 → 键盘弹不出。改用结构 + 触点坐标双通道（dshHitComposer）。
                   if (Date.now() < suppressUntil) {
                     var dshPT = e.target;
-                    if (dshPT && (isInput(dshPT) || (dshPT.closest && dshPT.closest('[class*="composerStack"], [class*="uWtHQG_input"], textarea')))) {
+                    if (isInput(dshPT) || dshHitComposer(dshPT, e)) {
                       suppressUntil = 0; unpatchAll();
                     }
                   }
@@ -4539,34 +4658,66 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             //   解法：宽限窗只认「用户点了 composer 卡」（含卡片空白/工具行，不只是输入框本体），
             //   窗口与 Layer A 对齐拉到 4000ms，覆盖延迟自动聚焦。点会话列表/抽屉不武装宽限，
             //   保住 2.1.1「切换会话不自动弹键盘」的原始语义。
+            // 🔴 R104（v2.2.30）「点会话框弹不出键盘，必须先点一次权限按钮」的真凶：
+            //   本层 focusin 只要判到「聚焦目标在 composer 里且没宽限」就**当场 blur**。
+            //   而宽限判据写死官方哈希类名 uWtHQG_input —— 2026-11-30 实测 3083 命中 0
+            //   （编辑器实为 QV5bUW_input 的 contenteditable div），于是手指点在会话框上
+            //   根本武装不了宽限；且 React 重挂载瞬间 e.target 常是已脱离文档的旧节点，
+            //   closest 也判不中 → userTappedComposer 永远 false → 前端 focus 立刻被本层
+            //   blur 掉（activeElement 掉回 BODY）→ 键盘弹不出。
+            //   点「权限」之所以能救：那一下落在还活着的 composerStack 后代节点上，
+            //   把 4000ms 宽限顶开，随后的聚焦才保住。
+            //   修法：① 一律走 Layer A 的「结构 + 触点坐标」公共判定（不赌哈希类名）；
+            //        ② 补 pointerdown（iOS 上早于 touchstart/click 且必触发）；
+            //        ③ focusin 若目标是可输入本体且在 composer 结构内，用坐标反查兜底一次，
+            //           仍判不出「用户在场」才让路 → 保住原语义又不会误杀真实手指输入。
+            function dshInComposerAny(el, e) {
+              try { if (window.__dshInComposer && window.__dshInComposer(el)) return true; } catch (e0) { }
+              try { if (e && window.__dshTapInComposer && window.__dshTapInComposer(e)) return true; } catch (e1) { }
+              // 🔴 这里绝不做「坐标反查 composer」的兜底：聚焦事件的 target 一定在文档里、结构判据必然有效；
+              //   用坐标反查会把「盖在会话框上方的抽屉/弹层输入框」误判成 composer，误 blur 反而制造
+              //   「搜索框、重命名框点不出键盘」的新死点。
+              try { if (el && el.closest && el.closest('[class*="composerStack"]')) return true; } catch (e4) { }
+              return false;
+            }
             function markUserTap(e) {
               var target = e.target;
-              if (target && target.closest && target.closest('[class*="composerStack"], [class*="uWtHQG_input"], textarea')) {
+              if (dshInComposerAny(target, e)) {
+                if (window.__dshArm) { try { window.__dshArm('C', target); } catch (eA0) { } }
                 userTappedComposer = true;
                 clearTimeout(tapTimer);
                 tapTimer = setTimeout(function() { userTappedComposer = false; }, 4000);
               }
             }
 
+            document.addEventListener('pointerdown', markUserTap, { passive: true, capture: true });
             document.addEventListener('touchstart', markUserTap, { passive: true, capture: true });
             document.addEventListener('mousedown', markUserTap, { passive: true, capture: true });
 
             function dshComposerGrace() {
               return userTappedComposer;
             }
+            window.__dshComposerGrace = dshComposerGrace;
 
             document.addEventListener('focusin', function(e) {
-              var isComposer = e.target && e.target.closest && e.target.closest('[class*="composerStack"], [class*="uWtHQG_input"], textarea');
-              if (isComposer && !dshComposerGrace()) {
-                if (typeof e.target.blur === 'function') {
-                  e.target.blur();
-                }
+              if (dshComposerGrace()) return;
+              var ae = e.target;
+              if (!dshInComposerAny(ae, null)) return;
+              // 🔴 R104：聚焦事件本身不带手势信息，Layer A 命中 composer 时会写下 composerTapUntil
+              //   时间戳（只有手指真的落在会话卡上才写），这里作为第二证据源。
+              //   绝不能用「用户刚摸过屏幕」这种全局在场判据：切会话点的正是会话列表项，
+              //   一放宽就把 2.1.1「切换会话不自动弹键盘」放回来了。
+              var now = Date.now();
+              try { if (window.__dshComposerTapUntil && now < window.__dshComposerTapUntil) return; } catch (eG0) { }
+              if (typeof ae.blur === 'function') {
+                if (window.__dshVeto) { try { window.__dshVeto('C', ae, true); } catch (eV2) { } }
+                ae.blur();
               }
             }, true);
 
             var origFocus = HTMLTextAreaElement.prototype.focus;
             HTMLTextAreaElement.prototype.focus = function() {
-              var isComposer = this.closest && this.closest('[class*="composerStack"], [class*="uWtHQG_input"]');
+              var isComposer = dshInComposerAny(this, null);
               if (isComposer && !dshComposerGrace()) {
                 return;
               }
