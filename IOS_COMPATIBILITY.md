@@ -122,7 +122,14 @@
 - **真因**：键盘行为由三层注入 shim 协同（Layer A 授权窗 + 重试聚焦、Layer B 发送态抑制、Layer C `focusin→blur` 自动聚焦抑制）。三层都用**哈希前缀类名**认「这是会话框」，桌面 bundle 换代后前缀全翻（`uWtHQG_input`/`VYXhfG_*`/`bqwvaa_*` 命中 0）→ 手指点会话框不再武装授权窗，Layer C 立刻 `blur()`，WKWebView 的 `firstResponder` 从未建立，键盘自然不弹。「点一次权限才好用」是**共享授权态**在兜底：该节点仍在活选择器 `[class*="composerStack"]` 祖先链内，顺带开了 4000ms 宽限。另注意页面侧可能还有第三方插件（`dsh-anywhere-hub` 的 `installComposerFix`）把自身套成最外层 `HTMLElement.prototype.focus`，判据同样是过期哈希——它不在本仓库，App 侧改动无法覆盖。
 - **兼容铁律**：① 跨版本选择器只能用**语义锚**（`composerStack` / `contenteditable="true"` / `textarea` / `role=textbox` / `aria-label*="发送"`），严禁把哈希前缀写进判据（字面量与 `querySelector` 参数一律拦）；② 触点命中判据只认**顶层** `elementFromPoint`，用 `elementsFromPoint` 会被遮罩穿透误武装；③ 自动聚焦抑制（focusin→blur）的证据源只能是「手指确实落在该控件」这一个时间戳，绝不允许放宽成「用户刚摸过屏幕」，否则 2.1.1「切会话不自动弹键盘」反向破防；④ 键盘类改动必须真机三项验收（弹出 / 收起 / 排队流）并在活体页面跑全量 T 用例，改前基线需恰好复现旧缺陷。
 - **实现**：R104（v2.2.30）新增公共判定层 `dshComposerRoot/dshInComposer/dshIsEditable/dshTapInComposer` 供三层共用；Layer C 补 `HTMLTextAreaElement.prototype.focus` 桩 + `__dshComposerTapUntil` 单证据源；`hitSend` 收窄并删掉误伤模型选择器的 `_trailing button:last-of-type`；事件面补 `pointerdown`（capture）。
-- **验收**：活体 3083 T0–T6 全绿（T0/T3/T4 点会话框保焦、T1/T5/T6 静默与遮挡场景仍被踢、T2 迟到聚焦保焦）；改前基线仅 T2 红；`node _diag/regression.js` 112 绿 / 0 红。
+- **验收**：活体 3083 T0–T6 全绿（T0/T3/T4 点会话框保焦、T1/T5/T6 静默与遮挡场景仍被踢、T2 迟到聚焦保焦）；改前基线仅 T2 红；`node _diag/regression.js` 112 绿 / 0 红。**⚠️ 本条只覆盖 JS 层，187 装机后症状原样复现 → 另有原生成因，见 C16，两案必须一并核查。**
+
+### C16 🔴 `inputAccessoryView` 返回**新建**实例（非 nil 也不行）：iOS 15/16 键盘事务被 UIKit 中途 abort（R105，2026-11-30）
+- **症状**：与 C15 逐字相同 —— 「点会话框弹不出键盘，必须先点一次旁边的「权限」才恢复」，**且 JS 判据全部修好、build 确已装机后仍复现**。Safari 打开同一页正常，说明断点在 App 的原生输入链路而不是页面。
+- **真因**：R73 移除系统表单辅助条时把 swizzle 写成 `{ _ in UIView(frame: .zero) }` —— **每次 getter 调用返回一个新对象**。UIKit 在响应者切换 / `reloadInputViews` / 键盘帧变更期间会反复读 `inputAccessoryView` 并**按对象身份**比对新旧 accessory，不同就拆掉旧宿主重建；身份恒不定 → 键盘正在建立的那一拍被反复拆宿主，iOS 15/16 上间歇性 abort 整个键盘事务（`focus()` 已成功、不抛错，但 `keyboardWillChangeFrame` 根本不来）。点原生「权限」钮会触发一轮 responder churn，把卡死的事务重置，下一次 focus 才弹出 —— **症状与 C15 完全同形，成因方向相反**。
+- **兼容铁律**：① 凡 `method_setImplementation` 替换掉**返回 UIKit 生命周期对象**的 getter，必须返回**进程内缓存单例**（`static let`），返回新建实例即埋雷 —— 「避开 nil」只算修了一半；② 零高 accessory 同时置 `isUserInteractionEnabled=false` + `autoresizingMask=[]`，防止宿主再次触发布局；③ 键盘类问题**必须双通道取证后再定层**：页面侧 `assist`（focus 已执行）与原生侧 `kbshow`（键盘事务真建立）两条信标对齐，「有 assist 无 kbshow」判原生、「assist 都没有」才判 JS 判据链，严禁拿活体浏览器绿证给原生层背书（C12/R74 已应验两次）；④ swizzle 后加一次性身份自检信标，装机即可验证修复是否落地。
+- **实现**：R105（v2.2.31）accessory 改为 `ViewController.dshEmptyAccessory` 缓存单例；新增 `dshBeacon(_:)` 走 3090 `/zcode-rc-api/__beacon`，在 `keyboardFrameWillChange` 键盘态翻转处打 `kbshow=…`，swizzle 后 2s 打 `acc same=… h=…` 自检。
+- **验收**：装机后网关须见 `acc same=1`；点会话框后 1s 内须见 `kbshow=1`。任一不成立即说明本条未修尽，按上述三分决策树继续定位，不许再改 JS。
 
 ---
 
@@ -140,9 +147,10 @@
 □ 9. 版本四处同步（AppDelegate/Info.plist/VERSION/关于页文案）
 □ 10. 真机（iOS 16.3 基准机）装机验收，截图对拍
 □ 11. 原生私有 KVC/私选（setValue(forKey:)）已 responds(to:) 守卫 + 真机首启验证（C12）→ 保启动不闪退
-□ 12. inputAccessoryView 返回零高空 UIView 而非 nil（C13/R76）+ 抑制窗用户手势 disarm 在位 → 保键盘稳定弹出
+□ 12. inputAccessoryView 返回零高空 UIView 而非 nil（C13/R76）**且必须是进程内缓存单例、不得每次新建**（C16/R105）+ 抑制窗用户手势 disarm 在位 → 保键盘稳定弹出
 □ 13. 服务模型字段类型升级走双分支容错解码（C14/R77 备用线路 `[String]→[FallbackItem]`）→ 旧数据升级不崩、新旧互导安全
 □ 14. 键盘三层 shim 的会话框判据只用活体语义锚（composerStack/contenteditable/role=textbox/aria-label），零哈希类名；触点命中只用顶层 elementFromPoint（C15/R104）→ 桌面换版不复发「弹不出键盘」
+□ 15. 键盘类改动取证齐两路信标再定层：页面 `DSHKB assist` + 原生 `DSHKB kbshow/acc same`（C16/R105）→ 严禁只凭活体浏览器绿灯判定原生层已修好
 ```
 
 ---

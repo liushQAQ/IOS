@@ -137,12 +137,26 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
     ///   🔴 R76（v2.2.5）：严禁返回 nil —— iOS 15/16 上 WebKit 的键盘创建/恢复事务依赖
     ///   accessory 视图生命周期，nil 会间歇性把键盘弹出 abort（弹不出 / 弹了秒收，
     ///   2.2.3 起真机偶发）；零高空 UIView 外观同样没有辅助条，键盘生命周期完整（C13）。
+    ///   🔴 R105（v2.2.31）：**严禁每次调用新建实例**。UIKit 在响应者切换、`reloadInputViews`、
+    ///   键盘帧变更过程中会**反复读这个 getter 并按对象身份比较**（新旧 accessory 不同 →
+    ///   拆掉旧宿主、重建新宿主）。原写法 `UIView(frame: .zero)` 每次返回新对象，于是每次读都
+    ///   触发一轮宿主拆建，iOS 15/16 上会把正在建立的键盘事务中途 abort —— 表现正是
+    ///   「点会话框 focus() 成功但键盘不弹」；而点一次原生按钮会再来一轮 responder churn，
+    ///   把已卡死的事务重置，下一次 focus 才成功 —— 与老总 2026-11-30 真机描述逐字吻合。
+    ///   修法：返回**进程内唯一缓存实例**，身份恒定，外观仍是 0 高（辅助条照样没有）。
+    private static let dshEmptyAccessory: UIView = {
+        let bar = UIView(frame: .zero)
+        bar.isUserInteractionEnabled = false
+        bar.autoresizingMask = []
+        return bar
+    }()
+
     private static func dshRemoveFormAccessoryBar() {
         struct Once { static var done = false }
         if Once.done { return }
         Once.done = true
         guard let method = class_getInstanceMethod(WKWebView.self, Selector(("inputAccessoryView"))) else { return }
-        let block: @convention(block) (AnyObject) -> AnyObject? = { _ in UIView(frame: .zero) }
+        let block: @convention(block) (AnyObject) -> AnyObject? = { _ in ViewController.dshEmptyAccessory }
         method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
@@ -9730,6 +9744,26 @@ function applySidebarInset() {
 
     // MARK: - 键盘避让（v1.0.70）
 
+    /// 🔴 R105（v2.2.31）只读取证探针：把原生键盘事件 / accessory 自检结果打到 3090 网关日志，
+    ///   与页面侧 dsh-anywhere-hub 的 `DSHKB assist` 信标同通道、同一时间轴，从此「弹不出键盘」
+    ///   不再靠猜：**有 assist 无 kbshow ⇒ focus 真落地了但键盘事务被原生层吞掉**；
+    ///   两者都有 ⇒ 键盘确实弹出，问题在别处。发送失败一律静默，绝不干扰主流程。
+    private func dshBeacon(_ msg: String) {
+        guard let host = webView?.url?.host, !host.isEmpty else { return }
+        var comps = URLComponents()
+        comps.scheme = "http"
+        comps.host = host
+        comps.port = 3090
+        comps.path = "/zcode-rc-api/__beacon"
+        comps.queryItems = [URLQueryItem(name: "m", value: "DSHKB " + msg + " b=" + AppDelegate.Version.build)]
+        guard let url = comps.url else { return }
+        var req = URLRequest(url: url, timeoutInterval: 3.0)
+        req.httpMethod = "POST"
+        DispatchQueue.global(qos: .utility).async {
+            URLSession.shared.dataTask(with: req) { _, _, _ in }.resume()
+        }
+    }
+
     /// 键盘弹出/收起/移动：把键盘与视图重叠的高度写进底部约束（同步键盘动画曲线）。
     /// 收起键盘时采用 0.32s 弹簧阻尼平滑缓动下降，解决下降太快、太生硬、无过渡的问题！
     @objc private func keyboardFrameWillChange(_ note: Notification) {
@@ -9737,8 +9771,12 @@ function applySidebarInset() {
         let kbInView = view.convert(endFrame, from: nil)
         let isHide = note.name == UIResponder.keyboardWillHideNotification || kbInView.minY >= view.bounds.height - 1
         let overlap: CGFloat = isHide ? 0 : max(0, view.bounds.height - kbInView.minY)
+        let kbWasVisible = isKeyboardVisible
         isKeyboardVisible = overlap > 0
         keyboardOverlap = overlap
+        if kbWasVisible != isKeyboardVisible {
+            dshBeacon("kbshow=\(isKeyboardVisible ? 1 : 0) ov=\(Int(overlap.rounded()))")
+        }
 
         let kbStatusJS = "document.body && document.body.setAttribute('data-keyboard-open', '\(!isHide)');"
         webView.evaluateJavaScript(kbStatusJS) { _, _ in }
@@ -10065,6 +10103,15 @@ function applySidebarInset() {
         }
         // 🟢 R73（v2.2.2）：移除键盘上方系统辅助条（↑↓完成，约 90px），内容贴键盘顶。
         Self.dshRemoveFormAccessoryBar()
+        // 🔴 R105（v2.2.31）真机自检：连续两次读 accessory **必须是同一实例**。旧写法每次
+        //   新建 UIView → UIKit 按身份比较 → 键盘建立过程中反复拆宿主 → 事务中途 abort、
+        //   键盘不弹（点一次原生按钮才救活）。结果打回网关，装机后一眼看出修复有没有落地。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            guard let self = self else { return }
+            let a = self.webView.inputAccessoryView
+            let b = self.webView.inputAccessoryView
+            self.dshBeacon("acc same=\((a !== nil && a === b) ? 1 : 0) h=\(Int((a?.bounds.height ?? -1).rounded()))")
+        }
         // 彻底禁止 WKWebView 原生缩放手势与双击放大页面（除灯箱图片手势由 JS 专属接管）
         webView.scrollView.minimumZoomScale = 1.0
         webView.scrollView.maximumZoomScale = 1.0
