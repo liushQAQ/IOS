@@ -138,6 +138,13 @@
 - **实现**：R106（v2.2.32）新增 `isFullBleedDSHPage(url:)`，`updateTopSafeAreaFor` 改用它。
 - **验收**：六条 URL 同逻辑模拟 + 真机装机截图；DSH 主控页仍全屏不假下推。
 
+### C18 🔴 v2.2.32 修复无效：顶部锚点必须结构避让，禁靠首屏读 0 的 safeAreaInsets 手算（R107，2026-12-02）
+- **症状**：v2.2.32 声称修好网页顶进状态栏，老总装机截图实锤 9009/19999/百度/DeepSeek/豆包仍顶穿。
+- **真因**：顶部约束锚点是 `view.topAnchor`（屏幕物理顶），靠 `constant=view.safeAreaInsets.top` 手动下推，首屏读到 0 等于没推；DOM 探针 `updatePageScrollLock` 又无条件把 constant 掰回 0，两层覆盖 URL 判据。
+- **兼容铁律**：① 顶部避让必须用 `view.safeAreaLayoutGuide.topAnchor` 结构锚点，机型差异（灵动岛 59/刘海 44/8P 20）由系统自动给；② 外部网页 constant 恒 0，只有 DSH 主控页用负 constant（`iOSSafeArea.effectiveTop` 机型兜底）抵消回物理顶；③ 任何"掰回全屏 0"的补偿逻辑必须与 URL 判据双确认，禁止 DOM 单方面覆盖；④ 导航 didCommit 后延迟 0.15s 补刷，修 early-layout 时序。
+- **实现**：R107（v2.2.33）。
+- **验收**：装机真机截图对拍（原生层闸门测不出位移，R18 同款盲区）。
+
 ---
 
 ## 三、发版前兼容自检清单（照抄执行）
@@ -159,6 +166,7 @@
 □ 14. 键盘三层 shim 的会话框判据只用活体语义锚（composerStack/contenteditable/role=textbox/aria-label），零哈希类名；触点命中只用顶层 elementFromPoint（C15/R104）→ 桌面换版不复发「弹不出键盘」
 □ 15. 键盘类改动取证齐两路信标再定层：页面 `DSHKB assist` + 原生 `DSHKB kbshow/acc same`（C16/R105）→ 严禁只凭活体浏览器绿灯判定原生层已修好
 □ 16. 非 DSH 页归属判定精确到端口，顶部用 view.safeAreaInsets.top（C17/R106）→ 网页不钻状态栏、灵动岛与刘海自动适配
+□ 17. 顶部用 safeAreaLayoutGuide 结构锚点，掰回逻辑 DOM+URL 双确认（C18/R107）→ 网页真机不钻状态栏
 ```
 
 ---

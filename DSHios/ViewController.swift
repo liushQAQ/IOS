@@ -9950,12 +9950,25 @@ function applySidebarInset() {
 
     /// 外部网页 / 自建仪表盘（9009、19999 等）顶部避让 iOS 状态栏/灵动岛；
     /// DSH 页面保持全屏，由页内顶栏 CSS 自行让出安全区。
+    ///
+    /// 🔴 R107（2026-12-02）：锚点已是 safeAreaLayoutGuide.topAnchor（天然在状态栏之下），
+    ///   所以「外部网页」的 constant 恒为 0 即可，不再手动加 safeAreaInsets.top
+    ///   —— 那会把 webView 再往下推一个状态栏高度（双重留白），且首屏读到 0 时形同虚设。
+    ///   「DSH 主控页」才需要用**负** constant 把顶部抵消回屏幕物理顶（全屏诉求）。
     private func updateTopSafeAreaFor(url: URL?) {
         guard url?.host?.isEmpty == false else { return }
-        let target: CGFloat = isFullBleedDSHPage(url: url) ? 0 : view.safeAreaInsets.top
+        let target: CGFloat = topConstant(isFullBleedDSHPage(url: url))
         guard webViewTopConstraint.constant != target else { return }
         webViewTopConstraint.constant = target
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+    }
+
+    /// 顶部约束的偏移量：外部页贴安全区下沿（0），DSH 全屏页用负值抵消安全区回到物理顶。
+    /// 安全区高度用 iOSSafeArea.effectiveTop 兜底（首屏系统值读到 0 时按机型表给）。
+    private func topConstant(_ isFullBleed: Bool) -> CGFloat {
+        guard isFullBleed else { return 0 }
+        let portrait = view.bounds.height >= view.bounds.width
+        return -iOSSafeArea.effectiveTop(systemTop: view.safeAreaInsets.top, isPortrait: portrait)
     }
 
     /// 整页滚动锁（v1.0.129）—— 只对 DSH 主控页生效。
@@ -9976,14 +9989,22 @@ function applySidebarInset() {
     private func updatePageScrollLock(domIsDSH: Bool? = nil) {
         if let flag = domIsDSH { domConfirmsDSHPage = flag }
         // 🔴 v1.0.130 双保险：页内探针（#root + DSH 移动框架特征）确认这是 DSH 页时，
-        //   页面归属**以 DOM 为准** —— 立刻把顶部约束收回 0 并掰正被写坏的归属标记。
+        //   页面归属**以 DOM 为准** —— 立刻把顶部约束收回全屏值并掰正被写坏的归属标记。
         //   就算 isCurrentServiceDSH 被某条未知路径污染成 false（DSH 页被当外部网页、
-        //   整页下推一个状态栏 59pt），这里也能自愈。与滚动锁共用同一条「只认页内
+        //   整页下推一个状态栏），这里也能自愈。与滚动锁共用同一条「只认页内
         //   DOM、绝不按 host 猜」的判据，外部大模型网页 / 9009 仪表盘零影响。
-        if domConfirmsDSHPage, webViewTopConstraint != nil, webViewTopConstraint.constant != 0 {
-            isCurrentServiceDSH = true
-            webViewTopConstraint.constant = 0
-            UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+        //   🔴 R107：锚点已是 safeAreaLayoutGuide，全屏值 = topConstant(true)（负偏移），
+        //   不再是 0；若仍写 0，DSH 页会被系统多留一个状态栏高度、顶栏出现空白。
+        //   🔴 双确认：DOM 说 DSH **且** URL 判据也是全屏 DSH 页才掰回物理顶。
+        //   只认 DOM 会让恰好带 DSH 特征 class 的 9009/19999/外网页被误判后顶进状态栏。
+        if domConfirmsDSHPage, webViewTopConstraint != nil,
+           isFullBleedDSHPage(url: webView?.url) {
+            let target = topConstant(true)
+            if webViewTopConstraint.constant != target {
+                isCurrentServiceDSH = true
+                webViewTopConstraint.constant = target
+                UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
+            }
         }
         let shouldLock = domConfirmsDSHPage
         guard let sv = webView?.scrollView else { return }
@@ -10174,7 +10195,12 @@ function applySidebarInset() {
         self.activityIndicator = activity
 
         // 顶/底约束只创建一次并持有引用：键盘避让（压缩高度）与外部网页安全区都靠动态改它们实现
-        webViewTopConstraint = webView.topAnchor.constraint(equalTo: view.topAnchor)
+        // 🔴 R107（2026-12-02）：顶部锚点从 view.topAnchor 改为 view.safeAreaLayoutGuide.topAnchor。
+        //   旧锚点是屏幕物理顶，靠 constant=view.safeAreaInsets.top 手动下推；首屏 insets 常读到 0、
+        //   didCommit 时序早、DOM 探针又会把 constant 掰回 0，三重叠加导致 9009/19999/外网页
+        //   实际仍顶进状态栏。改用 safeAreaLayoutGuide 后系统天然避让状态栏/灵动岛/刘海，
+        //   只有 DSH 主控页才用负 constant 抵消回物理顶（页内顶栏 CSS 自绘留白）。
+        webViewTopConstraint = webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
         webViewBottomConstraint = webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         NSLayoutConstraint.activate([
             webViewTopConstraint,
@@ -11334,7 +11360,7 @@ function applySidebarInset() {
     /// 地址在正文里高亮（.link 属性），点击由系统直接跳 Safari，不再用弹窗承载。
     /// 地址常量仍是本文件的 projectReleasesURL / projectReleasesMirrorURL / projectRepoURL，
     /// 严禁在任何页面硬编码裸 URL（[关于·R65] 机械拦截地址回退与假链接回潮）。
-    /// 更新说明同步（R106 / v2.2.32）：版本号与文案在 VERSION、AppDelegate.Version、
+    /// 更新说明同步（R107 / v2.2.33）：版本号与文案在 VERSION、AppDelegate.Version、
     /// SettingsViewController.logContent、latest.json 四处同版；关于页正文只保留可点击的
     /// 发布页/镜像/源码入口，具体更新说明由检查更新的弹窗读 latest.json 展示（不再重复堆长文案）。
     private func showAbout() {
@@ -11857,6 +11883,12 @@ extension ViewController: WKNavigationDelegate {
     /// 外部网页（免费网页对话等第三方站点）顶部避开 iOS 状态栏/灵动岛；DSH 页面保持全屏。
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         updateTopSafeAreaFor(url: webView.url)
+        // R107 时序兜底：didCommit 时刻 safeAreaInsets 可能尚未就绪，延迟再刷一次，
+        // 确保外部页真正贴到 safeAreaLayoutGuide、DSH 页抵消回物理顶。
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+            guard let self = self else { return }
+            if let u = self.webView?.url { self.updateTopSafeAreaFor(url: u) }
+        }
         // v1.0.106：导航已提交（首字节已到、新文档已接手）——网络腿完成，取消连接超时保护，
         // 避免把后续纯客户端 JS 解析耗时（慢机上可达 30 秒）误报成"连接超时"。
         stopNavigationTimeout()

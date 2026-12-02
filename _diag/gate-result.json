@@ -1,19 +1,19 @@
 {
-  "version": "2.2.32",
+  "version": "2.2.33",
   "sizes": [
     "430x932",
     "393x852",
     "375x812"
   ],
-  "startedAt": "2026-12-02T12:17:37.010Z",
-  "dshFingerprint": "gn6jnl",
-  "dshAssets": 11,
+  "startedAt": "2026-12-02T12:38:44.140Z",
+  "dshFingerprint": "xn90wz",
+  "dshAssets": 8,
   "domClasses": 0,
   "anchorTotal": 194,
   "anchorDead": 0,
-  "anchorCssAlive": 120,
-  "anchorResidue": 74,
-  "dshSheets": 223,
+  "anchorCssAlive": 119,
+  "anchorResidue": 75,
+  "dshSheets": 218,
   "ownSheets": 15,
   "anchorCritical": {
     "total": 12,
@@ -37,6 +37,6 @@
   "blocked": [
     "[dock] 费用部件取样 — 60 秒内费用部件未出现 —— cm-* 为插件动态挂载，会话页死循环连坐（零注入裸页面同样复现，非 App 回归）"
   ],
-  "sourceHash": "d38d783c090ccf987de1c55945a726efc388ba62b3d825271c2bec0da1cbf2c4",
-  "finishedAt": "2026-12-02T12:20:35.764Z"
+  "sourceHash": "d7e189b171567b42a42fa8bef1f218883f0ba4df4ef0b87134cb350bac1dfb63",
+  "finishedAt": "2026-12-02T12:42:09.789Z"
 }
