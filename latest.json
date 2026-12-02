@@ -1,23 +1,23 @@
 {
-    "version": "2.2.31",
-    "build": 188,
-    "updated_at": "2026-11-30 09:42:49",
-    "title": "v2.2.31(188) 键盘弹不出原生层根修",
-    "changelog": "1. 修复了必须再点一次权限才弹得出键盘的问题 (2.2.31)\n2. 修复了桌面换版后点会话框弹不出键盘的问题 (2.2.30)\n3. 修复了侧边栏打开时两层背景错位的问题 (2.2.29)\n4. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n5. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)\n6. 修复了侧边栏背景模块重叠和点外部关闭的问题 (2.2.27)\n7. 修复了打开时偶尔提示网络连接中断的问题 (2.2.27)",
-    "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-    "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-    "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.31/DSHios-public-2.2.31-188.tipa",
-    "tipa_mirrors": [
-        "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-        "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-        "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-        "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.31/DSHios-public-2.2.31-188.tipa",
-        "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.31/releases/DSHios-public-2.2.31-188.tipa",
-        "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.31/DSHios-public-2.2.31-188.tipa",
-        "https://github.com/liushQAQ/IOS/releases/download/v2.2.31/DSHios-public-2.2.31-188.tipa",
-        "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.31-188.tipa"
-    ],
-    "size_bytes": 4966346,
-    "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.31",
-    "md5": "fca24477cc5e54a090a51c39870d10fb"
+  "version": "2.2.32",
+  "build": 189,
+  "updated_at": "2026-12-02 20:22:59",
+  "title": "v2.2.32(189) 网页顶部状态栏避让",
+  "changelog": "1. 修复了打开网页时内容顶进状态栏的问题 (2.2.32)\n2. 修复了原生键盘事务卡死导致弹不出键盘 (2.2.31)\n3. 修复了桌面换版后点会话框弹不出键盘的问题 (2.2.30)\n4. 修复了侧边栏打开时两层背景错位的问题 (2.2.29)\n5. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n6. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)\n7. 修复了侧边栏背景模块重叠和点外部关闭的问题 (2.2.27)",
+  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
+  "tipa_mirrors": [
+    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
+    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
+    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
+    "https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
+    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.32-189.tipa"
+  ],
+  "size_bytes": 4967119,
+  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.32",
+  "md5": "c4c438d6368f4185612c1ee2f29f8e3c"
 }
