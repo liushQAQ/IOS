@@ -1,23 +1,23 @@
 {
-  "version": "2.2.32",
-  "build": 189,
-  "updated_at": "2026-12-02 20:22:59",
-  "title": "v2.2.32(189) 网页顶部状态栏避让",
-  "changelog": "1. 修复了打开网页时内容顶进状态栏的问题 (2.2.32)\n2. 修复了原生键盘事务卡死导致弹不出键盘 (2.2.31)\n3. 修复了桌面换版后点会话框弹不出键盘的问题 (2.2.30)\n4. 修复了侧边栏打开时两层背景错位的问题 (2.2.29)\n5. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n6. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)\n7. 修复了侧边栏背景模块重叠和点外部关闭的问题 (2.2.27)",
-  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
+  "version": "2.2.33",
+  "build": 191,
+  "updated_at": "2026-12-02 21:02:08",
+  "title": "v2.2.33(191) 网页顶部状态栏避让结构修复",
+  "changelog": "1. 修复了打开网页时内容顶进状态栏的问题 (2.2.33)\n2. 修复了打开网页时内容顶进状态栏的问题 (2.2.32)\n3. 修复了原生键盘事务卡死导致弹不出键盘 (2.2.31)\n4. 修复了桌面换版后点会话框弹不出键盘的问题 (2.2.30)\n5. 修复了侧边栏打开时两层背景错位的问题 (2.2.29)\n6. 修复了点更新后唤不起巨魔安装的问题 (2.2.28)\n7. 巨魔装不上时改为存包到文件并给手选包指引 (2.2.28)",
+  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.33/DSHios-public-2.2.33-191.tipa",
   "tipa_mirrors": [
-    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
-    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.32/releases/DSHios-public-2.2.32-189.tipa",
-    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
-    "https://github.com/liushQAQ/IOS/releases/download/v2.2.32/DSHios-public-2.2.32-189.tipa",
-    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.32-189.tipa"
+    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.33/DSHios-public-2.2.33-191.tipa",
+    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@v2.2.33/releases/DSHios-public-2.2.33-191.tipa",
+    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.33/DSHios-public-2.2.33-191.tipa",
+    "https://github.com/liushQAQ/IOS/releases/download/v2.2.33/DSHios-public-2.2.33-191.tipa",
+    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.33-191.tipa"
   ],
-  "size_bytes": 4967119,
-  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.32",
-  "md5": "c4c438d6368f4185612c1ee2f29f8e3c"
+  "size_bytes": 4966732,
+  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.33",
+  "md5": "7660e2f53413e8a9481f799b70a45ff3"
 }
