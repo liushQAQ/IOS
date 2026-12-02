@@ -9928,11 +9928,31 @@ function applySidebarInset() {
         return hosts.contains(host)
     }
 
-    /// 外部网页（免费网页对话等第三方站点）顶部避让 iOS 状态栏/灵动岛；
+    /// v2.2.32（2026-12-02 老总报障）：只有「DSH 主控页」才允许顶部 0 全屏（页内顶栏 CSS 自绘留白）；
+    /// 其余一律让开 iOS 状态栏。旧判据 isOwnServicePage 只比 host，9009 / 19999 等自建页与 DSH 同
+    /// host 就被当成自身页 → 内容钻进状态栏/灵动岛，超出屏幕。这里把判据收紧到「同 host + 同端口」。
+    /// 避让量直接用 view.safeAreaInsets.top：灵动岛 ≈59pt、刘海 ≈44pt、8P 及更早 ≈20pt，系统自动区分机型。
+    private func isFullBleedDSHPage(url: URL?) -> Bool {
+        guard let url = url, let host = url.host?.lowercased(), !host.isEmpty else { return false }
+        // 隧道 / dsh-anywhere：/?password=XXX&dsh/ 与 /dsh/xxx 都算 DSH 页
+        if url.path.lowercased().contains("/dsh")
+            || (url.query?.lowercased().contains("dsh/") ?? false) {
+            return true
+        }
+        let rawMain = UserDefaults.standard.string(forKey: "DSHios.mainDSHURL") ?? defaultURL
+        let mainURL = URL(string: rawMain)
+        let dshHost = dshServiceHost?.lowercased() ?? (mainURL?.host?.lowercased() ?? "")
+        guard host == dshHost else { return false }
+        let mainPort = mainURL?.port ?? (mainURL?.scheme?.lowercased() == "https" ? 443 : 80)
+        let pagePort = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
+        return mainPort == pagePort
+    }
+
+    /// 外部网页 / 自建仪表盘（9009、19999 等）顶部避让 iOS 状态栏/灵动岛；
     /// DSH 页面保持全屏，由页内顶栏 CSS 自行让出安全区。
     private func updateTopSafeAreaFor(url: URL?) {
         guard url?.host?.isEmpty == false else { return }
-        let target: CGFloat = isOwnServicePage(url: url) ? 0 : view.safeAreaInsets.top
+        let target: CGFloat = isFullBleedDSHPage(url: url) ? 0 : view.safeAreaInsets.top
         guard webViewTopConstraint.constant != target else { return }
         webViewTopConstraint.constant = target
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
@@ -11314,6 +11334,9 @@ function applySidebarInset() {
     /// 地址在正文里高亮（.link 属性），点击由系统直接跳 Safari，不再用弹窗承载。
     /// 地址常量仍是本文件的 projectReleasesURL / projectReleasesMirrorURL / projectRepoURL，
     /// 严禁在任何页面硬编码裸 URL（[关于·R65] 机械拦截地址回退与假链接回潮）。
+    /// 更新说明同步（R106 / v2.2.32）：版本号与文案在 VERSION、AppDelegate.Version、
+    /// SettingsViewController.logContent、latest.json 四处同版；关于页正文只保留可点击的
+    /// 发布页/镜像/源码入口，具体更新说明由检查更新的弹窗读 latest.json 展示（不再重复堆长文案）。
     private func showAbout() {
         let about = AboutViewController(releasesURLString: Self.projectReleasesURL,
                                        mirrorURLString: Self.projectReleasesMirrorURL,

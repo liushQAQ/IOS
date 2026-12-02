@@ -131,6 +131,13 @@
 - **实现**：R105（v2.2.31）accessory 改为 `ViewController.dshEmptyAccessory` 缓存单例；新增 `dshBeacon(_:)` 走 3090 `/zcode-rc-api/__beacon`，在 `keyboardFrameWillChange` 键盘态翻转处打 `kbshow=…`，swizzle 后 2s 打 `acc same=… h=…` 自检。
 - **验收**：装机后网关须见 `acc same=1`；点会话框后 1s 内须见 `kbshow=1`。任一不成立即说明本条未修尽，按上述三分决策树继续定位，不许再改 JS。
 
+### C17 🔴 自建网页/外部网页顶部钻状态栏：归属判定只比 host 必然复发（R106，2026-12-02）
+- **症状**：App 内打开 9009 仪表盘、19999 诊断页以及百度 / DeepSeek 官网 / 豆包等网页，顶部内容钻进状态栏或灵动岛；用户要求按灵动岛、刘海、8P 以前机型分别避让。
+- **真因**：`updateTopSafeAreaFor` 用 `isOwnServicePage()` 判归属，该函数只比 host 不比端口；同 host 不同端口的自建页被判成 DSH 自身页，顶部约束设 0，而约束基准是 `view.topAnchor`（在状态栏之下）。DSH 主控页靠页内 CSS 自绘留白遮掩了同一缺陷。
+- **兼容铁律**：① 页面归属判定必须精确到「同 host + 同端口」，禁止只比 host；隧道 `/dsh` 路径与 `?password=…&dsh/` 查询算 DSH 页；② 非 DSH 页顶部必须用 `view.safeAreaInsets.top`，机型差异交给系统（灵动岛≈59 / 刘海≈44 / 8P 及更早≈20），严禁手写机型表或固定像素；③ 原生层位移闸门测不出（R18 同款盲区），只能真机截图对拍。
+- **实现**：R106（v2.2.32）新增 `isFullBleedDSHPage(url:)`，`updateTopSafeAreaFor` 改用它。
+- **验收**：六条 URL 同逻辑模拟 + 真机装机截图；DSH 主控页仍全屏不假下推。
+
 ---
 
 ## 三、发版前兼容自检清单（照抄执行）
@@ -151,6 +158,7 @@
 □ 13. 服务模型字段类型升级走双分支容错解码（C14/R77 备用线路 `[String]→[FallbackItem]`）→ 旧数据升级不崩、新旧互导安全
 □ 14. 键盘三层 shim 的会话框判据只用活体语义锚（composerStack/contenteditable/role=textbox/aria-label），零哈希类名；触点命中只用顶层 elementFromPoint（C15/R104）→ 桌面换版不复发「弹不出键盘」
 □ 15. 键盘类改动取证齐两路信标再定层：页面 `DSHKB assist` + 原生 `DSHKB kbshow/acc same`（C16/R105）→ 严禁只凭活体浏览器绿灯判定原生层已修好
+□ 16. 非 DSH 页归属判定精确到端口，顶部用 view.safeAreaInsets.top（C17/R106）→ 网页不钻状态栏、灵动岛与刘海自动适配
 ```
 
 ---
