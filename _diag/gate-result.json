@@ -5,7 +5,7 @@
     "393x852",
     "375x812"
   ],
-  "startedAt": "2026-12-03T05:17:02.349Z",
+  "startedAt": "2026-12-03T05:22:45.610Z",
   "dshFingerprint": "gn6jnl",
   "dshAssets": 11,
   "domClasses": 0,
@@ -37,6 +37,6 @@
   "blocked": [
     "[dock] 费用部件取样 — 60 秒内费用部件未出现 —— cm-* 为插件动态挂载，会话页死循环连坐（零注入裸页面同样复现，非 App 回归）"
   ],
-  "sourceHash": "a8b200f23a198797c86b45b50d5dd8d2558b92935d2204622085eddbceb51b1a",
-  "finishedAt": "2026-12-03T05:20:14.677Z"
+  "sourceHash": "478fef1771aee3312f40a65972012ac42c5d371d5892c50b9c8a53c283b4de7d",
+  "finishedAt": "2026-12-03T05:25:52.416Z"
 }

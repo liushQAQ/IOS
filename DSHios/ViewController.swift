@@ -11531,7 +11531,6 @@ function applySidebarInset() {
         if markAsDSHService {
             dshServiceHost = url.host
             persistKnownDSHPair(url) // 🔴 R109：主控地址入 knownDSHPairs，外部页绝不入列
-        }
             UserDefaults.standard.set(trimmed, forKey: "DSHios.mainDSHURL")
         }
 
