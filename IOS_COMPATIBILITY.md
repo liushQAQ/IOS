@@ -144,6 +144,13 @@
 - **兼容铁律**：① 顶部避让必须用 `view.safeAreaLayoutGuide.topAnchor` 结构锚点，机型差异（灵动岛 59/刘海 44/8P 20）由系统自动给；② 外部网页 constant 恒 0，只有 DSH 主控页用负 constant（`iOSSafeArea.effectiveTop` 机型兜底）抵消回物理顶；③ 任何"掰回全屏 0"的补偿逻辑必须与 URL 判据双确认，禁止 DOM 单方面覆盖；④ 导航 didCommit 后延迟 0.15s 补刷，修 early-layout 时序。
 - **实现**：R107（v2.2.33）。
 - **验收**：装机真机截图对拍（原生层闸门测不出位移，R18 同款盲区）。
+### C19 🔴 网关隧道下同 host+同端口失去区分度：归属必须按服务路径判（R108，2026-12-03）
+
+- **现象**: v2.2.33 改了 safeAreaLayoutGuide 结构锚点后，真机外部网页 9009/19999/数独/CLI 仍顶进状态栏。
+- **真因**: `isFullBleedDSHPage` 兜底「同 host+同端口即 DSH 页」，而 liugw/9060 网关把所有服务塞进同一 host + 443，query 里只有 `&服务路径` 能区分。
+- **判据**: 隧道 URL 有 `password=` 时，跳过 password/token/_pcf 后的第一个裸段是服务路径；只有 `dsh`/`dsh/...` 全屏，其余避让。直连页用 host+port 配对匹配已知主控地址并集。
+- **自检**: 12 URL 场景同逻辑模拟全绿；原生层无闸门，装机截图对拍。
+
 
 ---
 
@@ -167,6 +174,7 @@
 □ 15. 键盘类改动取证齐两路信标再定层：页面 `DSHKB assist` + 原生 `DSHKB kbshow/acc same`（C16/R105）→ 严禁只凭活体浏览器绿灯判定原生层已修好
 □ 16. 非 DSH 页归属判定精确到端口，顶部用 view.safeAreaInsets.top（C17/R106）→ 网页不钻状态栏、灵动岛与刘海自动适配
 □ 17. 顶部用 safeAreaLayoutGuide 结构锚点，掰回逻辑 DOM+URL 双确认（C18/R107）→ 网页真机不钻状态栏
+□ 18. 网关隧道归属按服务路径判，只有 dsh/ 全屏、其余避让（C19/R108）→ 隧道下 9009/数独等外部页真机不钻状态栏
 ```
 
 ---

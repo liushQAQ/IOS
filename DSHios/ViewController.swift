@@ -9934,18 +9934,48 @@ function applySidebarInset() {
     /// 避让量直接用 view.safeAreaInsets.top：灵动岛 ≈59pt、刘海 ≈44pt、8P 及更早 ≈20pt，系统自动区分机型。
     private func isFullBleedDSHPage(url: URL?) -> Bool {
         guard let url = url, let host = url.host?.lowercased(), !host.isEmpty else { return false }
-        // 隧道 / dsh-anywhere：/?password=XXX&dsh/ 与 /dsh/xxx 都算 DSH 页
-        if url.path.lowercased().contains("/dsh")
-            || (url.query?.lowercased().contains("dsh/") ?? false) {
-            return true
+        let lowerPath = url.path.lowercased()
+
+        // 🔴 R108（2026-12-03）：v2.2.33 只比 host+端口，在 liugw / 9060 隧道下
+        //   9009、19999、数独、CLI 与 DSH 主控同 host + 同 443 端口，被全判成"全屏 DSH 页"
+        //   → constant 设成负值抵消安全区 → 装机后外部网页仍顶进状态栏。
+        //   唯一可靠判据：网关 URL 格式 `域名/?password=XXX&<服务路径>`，服务路径是 query 里
+        //   跳过 password/token 后的第一个裸段；只有 dsh / dsh/... 才是主控全屏页。
+        let query = url.query ?? ""
+        if query.lowercased().contains("password=") {
+            var svc = ""
+            for seg in query.split(separator: "&") {
+                let s = seg.lowercased()
+                if s.hasPrefix("password=") || s.hasPrefix("token=") || s.hasPrefix("_pcf=") { continue }
+                // 业务参数可能带 ?（例 &dsh/?foo=bar），服务路径取 ? 之前
+                svc = s.split(separator: "?").first.map(String.init) ?? s
+                break
+            }
+            // 只有 DSH 主控路径全屏；9009/、19999/、sudoku/、cli/ 等一律避让状态栏
+            return svc == "dsh" || svc.hasPrefix("dsh/")
         }
+
+        // 老格式 /dsh/xxx（dsh-anywhere 直挂）——仅路径本身就是 /dsh 开头才算全屏
+        if lowerPath == "/dsh" || lowerPath.hasPrefix("/dsh/") { return true }
+
+        // 直连主控：host+端口 配对命中任一已知主控地址（无隧道服务路径时）。
+        // 隧道登录后 mainDSHURL 变成网关域名:443，而直连局域网 IP:3083 仍在 lastURL/defaultURL 里，
+        // 取「标记 host + 配置/上次/默认地址」的 host+port 并集，任一配对命中才算主控全屏页。
         let rawMain = UserDefaults.standard.string(forKey: "DSHios.mainDSHURL") ?? defaultURL
-        let mainURL = URL(string: rawMain)
-        let dshHost = dshServiceHost?.lowercased() ?? (mainURL?.host?.lowercased() ?? "")
-        guard host == dshHost else { return false }
-        let mainPort = mainURL?.port ?? (mainURL?.scheme?.lowercased() == "https" ? 443 : 80)
+        let rawLast = UserDefaults.standard.string(forKey: Keys.lastURL) ?? ""
+        var mainPairs: [(String, Int)] = []
+        for u in [URL(string: rawMain), URL(string: rawLast), URL(string: defaultURL)] {
+            guard let u = u, let h = u.host?.lowercased(), !h.isEmpty else { continue }
+            let p = u.port ?? (u.scheme?.lowercased() == "https" ? 443 : 80)
+            mainPairs.append((h, p))
+        }
         let pagePort = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
-        return mainPort == pagePort
+        if mainPairs.contains(where: { $0.0 == host && $0.1 == pagePort }) { return true }
+        // dshServiceHost 是运行时标记、不带端口，只在没有其它候选时按同 host 兜底
+        if let svc = dshServiceHost?.lowercased(), !svc.isEmpty, host == svc {
+            return mainPairs.isEmpty
+        }
+        return false
     }
 
     /// 外部网页 / 自建仪表盘（9009、19999 等）顶部避让 iOS 状态栏/灵动岛；
