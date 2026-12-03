@@ -9928,6 +9928,10 @@ function applySidebarInset() {
         return hosts.contains(host)
     }
 
+    /// 🔴 R110（2026-12-03）**已停用**：全 App 统一避让状态栏（见 updateTopSafeAreaFor），
+    /// 顶部约束恒为 0，不再需要"哪一页可以全屏"的判据。本函数保留只作历史判据存档
+    /// （2.2.33/34/35 三版在此打补丁），**禁止再被任何布局路径调用**——再引入特批
+    /// 就等于把外部网页重新顶回状态栏。要恢复沉浸式，必须先解决顶栏背景与状态栏的贴合。
     /// v2.2.32（2026-12-02 老总报障）：只有「DSH 主控页」才允许顶部 0 全屏（页内顶栏 CSS 自绘留白）；
     /// 其余一律让开 iOS 状态栏。旧判据 isOwnServicePage 只比 host，9009 / 19999 等自建页与 DSH 同
     /// host 就被当成自身页 → 内容钻进状态栏/灵动岛，超出屏幕。这里把判据收紧到「同 host + 同端口」。
@@ -10010,19 +10014,24 @@ function applySidebarInset() {
     ///   —— 那会把 webView 再往下推一个状态栏高度（双重留白），且首屏读到 0 时形同虚设。
     ///   「DSH 主控页」才需要用**负** constant 把顶部抵消回屏幕物理顶（全屏诉求）。
     private func updateTopSafeAreaFor(url: URL?) {
-        guard url?.host?.isEmpty == false else { return }
-        let target: CGFloat = topConstant(isFullBleedDSHPage(url: url))
-        guard webViewTopConstraint.constant != target else { return }
-        webViewTopConstraint.constant = target
+        // 🔴 R110（2026-12-03 老总令）：**整个 App 零例外让出状态栏，不再区分页面**。
+        //   2.2.33 / 2.2.34 / 2.2.35 连续三版都在"谁是 DSH 主控页"上打补丁（隧道 password
+        //   query 服务路径、直连 host:port 配对、lastURL、mainDSHURL、knownDSHPairs、DOM 探针），
+        //   判定腿越多越容易漏：任一条腿写错，外部网页就又被顶回物理顶、内容压进状态栏。
+        //   老总定调「你要整个 app 都限制呀，任何页面」——那就干脆取消特批：
+        //   webView 顶边永远贴 safeAreaLayoutGuide.topAnchor（系统天然避开灵动岛/刘海/状态栏），
+        //   constant 恒为 0。任何页面（DSH 主控、9009 仪表盘、数独、外部大模型页）都进不了状态栏。
+        guard webViewTopConstraint != nil else { return }
+        guard webViewTopConstraint.constant != 0 else { return }
+        webViewTopConstraint.constant = 0
         UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
     }
 
-    /// 顶部约束的偏移量：外部页贴安全区下沿（0），DSH 全屏页用负值抵消安全区回到物理顶。
-    /// 安全区高度用 iOSSafeArea.effectiveTop 兜底（首屏系统值读到 0 时按机型表给）。
+    /// 顶部约束偏移量。R110 起**恒为 0**：全 App 统一避让状态栏，不存在全屏特例。
+    /// 保留该函数是为了让所有历史调用点（键盘/旋转/滚动锁/DOM 探针）行为一致，
+    /// 避免再出现"某条路径单独算负值贴回物理顶"的漏网腿。
     private func topConstant(_ isFullBleed: Bool) -> CGFloat {
-        guard isFullBleed else { return 0 }
-        let portrait = view.bounds.height >= view.bounds.width
-        return -iOSSafeArea.effectiveTop(systemTop: view.safeAreaInsets.top, isPortrait: portrait)
+        return 0
     }
 
     /// 整页滚动锁（v1.0.129）—— 只对 DSH 主控页生效。
@@ -10042,23 +10051,14 @@ function applySidebarInset() {
     ///    即使页内 JS 全死、CSS 没生效，整页也拖不动。
     private func updatePageScrollLock(domIsDSH: Bool? = nil) {
         if let flag = domIsDSH { domConfirmsDSHPage = flag }
-        // 🔴 v1.0.130 双保险：页内探针（#root + DSH 移动框架特征）确认这是 DSH 页时，
-        //   页面归属**以 DOM 为准** —— 立刻把顶部约束收回全屏值并掰正被写坏的归属标记。
-        //   就算 isCurrentServiceDSH 被某条未知路径污染成 false（DSH 页被当外部网页、
-        //   整页下推一个状态栏），这里也能自愈。与滚动锁共用同一条「只认页内
-        //   DOM、绝不按 host 猜」的判据，外部大模型网页 / 9009 仪表盘零影响。
-        //   🔴 R107：锚点已是 safeAreaLayoutGuide，全屏值 = topConstant(true)（负偏移），
-        //   不再是 0；若仍写 0，DSH 页会被系统多留一个状态栏高度、顶栏出现空白。
-        //   🔴 双确认：DOM 说 DSH **且** URL 判据也是全屏 DSH 页才掰回物理顶。
-        //   只认 DOM 会让恰好带 DSH 特征 class 的 9009/19999/外网页被误判后顶进状态栏。
-        if domConfirmsDSHPage, webViewTopConstraint != nil,
-           isFullBleedDSHPage(url: webView?.url) {
-            let target = topConstant(true)
-            if webViewTopConstraint.constant != target {
-                isCurrentServiceDSH = true
-                webViewTopConstraint.constant = target
-                UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
-            }
+        // 🔴 R110（2026-12-03 老总令）：全 App 一律让出状态栏，DOM 探针只负责滚动锁，
+        //   **不再有任何「掰回物理顶」的分支**。历史上这条腿（DOM 确认 + URL 判据双确认 +
+        //   负 constant）正是外部页被顶进状态栏的漏网路径之一：URL 腿一旦误判，
+        //   这里就把已经正确避让的 webView 重新推回物理顶。现在只兜底归零，方向单向。
+        if webViewTopConstraint != nil, webViewTopConstraint.constant != 0 {
+            isCurrentServiceDSH = true
+            webViewTopConstraint.constant = 0
+            UIView.animate(withDuration: 0.2) { self.view.layoutIfNeeded() }
         }
         let shouldLock = domConfirmsDSHPage
         guard let sv = webView?.scrollView else { return }
@@ -10101,11 +10101,12 @@ function applySidebarInset() {
         let insets = view.safeAreaInsets
         // 竖屏判断：用视图自身宽高，不依赖已弃用的 statusBarOrientation
         let isPortrait = view.bounds.height >= view.bounds.width
-        // v1.0.105：系统值优先；系统值异常为 0 且竖屏时，按「iOS 机型安全区标准值对照表」兜底。
-        // 这样即使早期视图未布局完读不到安全区，也能按机型给出正确留白（见文件末尾 iOSSafeArea）。
-        let topValue = iOSSafeArea.effectiveTop(systemTop: insets.top, isPortrait: isPortrait)
         let bottomValue = iOSSafeArea.effectiveBottom(systemBottom: insets.bottom)
-        let px = Int(topValue.rounded())
+        // 🔴 R110（2026-12-03）：webView 顶边现在**恒贴 safeAreaLayoutGuide.topAnchor**，
+        //   页面可视区本来就从状态栏下沿开始，页内不再需要为状态栏留白。
+        //   下发 0 才能让 DSH 顶栏贴合安全区下沿；若仍下发 59，顶栏会在安全区下再空一大截。
+        //   （v1.0.79 的「不能除 scale」结论仍然有效，只是现在这个值恒为 0。）
+        let px = 0
         let bp = Int(bottomValue.rounded())
         let deviceId = iOSSafeArea.machineIdentifier
         let summary = iOSSafeArea.debugSummary(systemTop: insets.top, systemBottom: insets.bottom, isPortrait: isPortrait)
