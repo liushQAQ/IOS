@@ -8,9 +8,9 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     /// 这里只是 Info.plist 读取失败时的兜底常量，需与 VERSION 文件保持一致。
     enum Version {
         /// 展示版本（CFBundleShortVersionString）
-        static let marketing = "2.2.34"
+        static let marketing = "2.2.35"
         /// 构建号（CFBundleVersion）
-        static let build = "191"
+        static let build = "192"
         /// 组合展示，如 v1.0.4 (4)
         static var display: String { "v\(marketing) (\(build))" }
     }

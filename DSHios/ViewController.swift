@@ -9958,16 +9958,28 @@ function applySidebarInset() {
         // 老格式 /dsh/xxx（dsh-anywhere 直挂）——仅路径本身就是 /dsh 开头才算全屏
         if lowerPath == "/dsh" || lowerPath.hasPrefix("/dsh/") { return true }
 
-        // 直连主控：host+端口 配对命中任一已知主控地址（无隧道服务路径时）。
-        // 隧道登录后 mainDSHURL 变成网关域名:443，而直连局域网 IP:3083 仍在 lastURL/defaultURL 里，
-        // 取「标记 host + 配置/上次/默认地址」的 host+port 并集，任一配对命中才算主控全屏页。
+        // 直连主控：host+端口 配对命中任一「被标记过是主控」的地址（无隧道服务路径时）。
+        // 🔴 R109（2026-12-03）：v2.2.34 曾把 Keys.lastURL 也当候选——但 loadURLString 对
+        //   快捷卡片/地址框加载的**外部页**（markAsDSHService:false）同样写 lastURL，
+        //   于是 9009 直连页「自己匹配自己」被判成主控全屏页 → 又顶回物理顶。
+        //   候选只收三类：mainDSHURL（隧道/直连登录标记）、defaultURL、以及
+        //   persistKnownDSHPair 持久化的 knownDSHPairs（历史主控地址 host:port 集合，
+        //   兼容「隧道登录后 mainDSHURL=网关:443，直连局域网 IP:3083 也要能认出主控页」）。
+        //   lastURL 绝不入列——它可能是任何外部页自己。
         let rawMain = UserDefaults.standard.string(forKey: "DSHios.mainDSHURL") ?? defaultURL
-        let rawLast = UserDefaults.standard.string(forKey: Keys.lastURL) ?? ""
         var mainPairs: [(String, Int)] = []
-        for u in [URL(string: rawMain), URL(string: rawLast), URL(string: defaultURL)] {
+        for u in [URL(string: rawMain), URL(string: defaultURL)] {
             guard let u = u, let h = u.host?.lowercased(), !h.isEmpty else { continue }
             let p = u.port ?? (u.scheme?.lowercased() == "https" ? 443 : 80)
             mainPairs.append((h, p))
+        }
+        if let savedPairs = UserDefaults.standard.stringArray(forKey: "DSHios.knownDSHPairs") {
+            for raw in savedPairs {
+                let parts = raw.split(separator: ":")
+                if parts.count == 2, let p = Int(parts[1]), !parts[0].isEmpty {
+                    mainPairs.append((parts[0].lowercased(), p))
+                }
+            }
         }
         let pagePort = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
         if mainPairs.contains(where: { $0.0 == host && $0.1 == pagePort }) { return true }
@@ -9978,6 +9990,18 @@ function applySidebarInset() {
         return false
     }
 
+    /// 🔴 R109：把「确认是主控」的地址持久化成 host:port 对（isFullBleedDSHPage 直连分支候选）。
+    /// 只在 markAsDSHService==true 的加载路径调用；去重、上限 8 条（新地址挤掉最旧的）。
+    private func persistKnownDSHPair(_ url: URL) {
+        guard let h = url.host?.lowercased(), !h.isEmpty else { return }
+        let p = url.port ?? (url.scheme?.lowercased() == "https" ? 443 : 80)
+        let pair = "\(h):\(p)"
+        var arr = UserDefaults.standard.stringArray(forKey: "DSHios.knownDSHPairs") ?? []
+        arr.removeAll { $0 == pair }
+        arr.insert(pair, at: 0)
+        if arr.count > 8 { arr = Array(arr.prefix(8)) }
+        UserDefaults.standard.set(arr, forKey: "DSHios.knownDSHPairs")
+    }
     /// 外部网页 / 自建仪表盘（9009、19999 等）顶部避让 iOS 状态栏/灵动岛；
     /// DSH 页面保持全屏，由页内顶栏 CSS 自行让出安全区。
     ///
@@ -11506,6 +11530,8 @@ function applySidebarInset() {
         isCurrentServiceDSH = markAsDSHService
         if markAsDSHService {
             dshServiceHost = url.host
+            persistKnownDSHPair(url) // 🔴 R109：主控地址入 knownDSHPairs，外部页绝不入列
+        }
             UserDefaults.standard.set(trimmed, forKey: "DSHios.mainDSHURL")
         }
 
@@ -11595,6 +11621,7 @@ function applySidebarInset() {
         isCurrentServiceDSH = failoverMarkDSH
         if failoverMarkDSH {
             dshServiceHost = url.host
+            persistKnownDSHPair(url) // 🔴 R109：兜底线路是主控时同样入列
             UserDefaults.standard.set(final, forKey: "DSHios.mainDSHURL")
         }
         UserDefaults.standard.set(final, forKey: Keys.lastURL)
