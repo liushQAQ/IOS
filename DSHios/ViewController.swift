@@ -1116,7 +1116,9 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             '}',
             '/* 保证模型选择弹层、视图选项（工作区/时间排序菜单）在软键盘弹出与收起时拥有固定层级与平滑交互，并且支持触摸滚动 */',
             '.VYXhfG_menu,',
-            '[role="menu"],',
+            // 🔴 2026-12-06 老总令：会话右键菜单（置顶/重命名/分叉/复制ID/归档）定位交还 DSH 原生，与 Safari 打开完全一致。
+            //   本块曾给 [role="menu"] 加 max-height + transform:translateZ(0)，transform 新建包含块会让 fixed 菜单错位、归档点不到；
+            //   仅移除会话菜单选择器，模型菜单 .VYXhfG_menu / viewOptionsMenu 的限高与滚动原样保留。
             '[data-menu-material],',
             '.tPVXea_viewOptionsMenu,',
             '[class*="viewOptionsMenu"],',
@@ -1152,7 +1154,8 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             '}',
             '/* 移动端全级别菜单、弹窗、二级/三级插件浮层通用防溢出与自适应安全边界约束 */',
             '@media (max-width: 768px) {',
-            '  [role="menu"],',
+            // 🔴 2026-12-06 老总令：会话右键菜单不再限高/滚动干预，交还 DSH 原生（与 Safari 一致）。
+            //   [role="listbox"]/[role="dialog"]/插件浮层等其余弹层防溢出原样保留。
             '  [role="listbox"],',
             '  [role="dialog"],',
             '  [data-menu-material],',

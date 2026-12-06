@@ -163,8 +163,8 @@ final class AboutViewController: UIViewController {
 
         let points = """
         【本版要点】
-        1. 修复了桌面换版后点会话框弹不出键盘的问题
-        2. 修复了侧边栏打开时两层背景错位的问题
+        1. 修复了会话右键菜单错位、归档点不到的问题
+        2. 与 Safari 打开保持一致，菜单不再乱跑
         """
         textView.text = points
         textView.font = .preferredFont(forTextStyle: .subheadline)
