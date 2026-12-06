@@ -3341,6 +3341,16 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                   if (el.matches('[role="dialog"][aria-modal="true"]') && el.querySelector('img')) return;
                 } catch (eLb) {}
 
+                /* 🔴 R111 加固（2026-12-06，借鉴 DSH Go「单一判据 + 能力降级」）：
+                   会话右键菜单（role=menu，类名 X-dftW_* 不含 menu、无 data-menu-*）定位只归 DSH 原生。
+                   即便将来有人把 [role="menu"] 误加回 TARGET_SELECTOR，这里也兜底跳过——
+                   判据不确定时把控制权交还上游，不靠硬编码位置赌运气。
+                   模型菜单 .VYXhfG_menu / 视图菜单 viewOptionsMenu / data-menu-* 浮层照旧防溢出。 */
+                try {
+                  if (el.getAttribute('role') === 'menu' &&
+                      !el.matches('[data-menu-material],[data-menu-surface],[class*="menu" i]')) return;
+                } catch (eSm) {}
+
                 var winW = window.innerWidth;
                 var winH = window.innerHeight;
                 if (winW > 768) return;
@@ -3400,7 +3410,11 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
               }
 
               var TARGET_SELECTOR = [
-                '[role="menu"]',
+                // 🔴 2026-12-06 老总令：会话右键菜单（置顶/重命名/分叉/复制ID/归档）定位交还 DSH 原生，与 Safari 打开完全一致。
+                //   build 198 只从 CSS 两处移除了 [role="menu"]，此处看门狗 100ms 轮询仍按该选择器强制改写
+                //   left/top/right/bottom/maxHeight/overflow → 菜单落到屏幕左下角、归档项被裁切点不到。
+                //   会话菜单类名 X-dftW_* 不含小写 menu、也无 data-menu-*，删本项即精准豁免；
+                //   模型菜单 .VYXhfG_menu / 视图菜单 [class*="menu"] / 弹窗等其余选择器原样保留。
                 '[role="listbox"]',
                 '[role="dialog"]',
                 '[data-menu-material]',
@@ -8243,9 +8257,12 @@ function applySidebarInset() {
 
           // ---------- ① 越界浮层回收 ----------
           // ⚠️ 管辖划分（关键，避免两处同时写 left/right 互相打架）：
-          //   shim_00 的 installMobileLayoutWatchdog() 已负责 [role=menu|listbox|dialog] 与
+          //   shim_00 的 installMobileLayoutWatchdog() 负责 [role=listbox|dialog] 与
           //   menu / modal / popup / dropdown / dialog / _portal_ 名单；本函数**只补它漏掉的**浮层类型。
           //   因此下面的 OVER_SEL 里刻意不含上述关键词，WD_SEL 命中则直接跳过。
+          //   🔴 R111（2026-12-06）：会话右键菜单 [role="menu"] 已从 shim_00 TARGET_SELECTOR 移除，
+          //      定位交还 DSH 原生；但本 skip list **刻意保留** [role="menu"]，让越界回收也不碰它。
+          //      两条注入通道一致放手，才算真正「零干预」。
           var OVER_SEL = '[role="tooltip"],'
             + '[class*="popover" i],[class*="tooltip" i],[class*="sheet" i],[class*="picker" i],'
             + '[class*="overlay" i],[class*="layer" i],[class*="floating" i],'

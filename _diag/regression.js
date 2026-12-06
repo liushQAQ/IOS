@@ -1628,6 +1628,48 @@ const A_PLUGIN_PAGE = () => {
   }
   GATE.lightboxGuard = true;
 
+  /* ================= 断言 9g2：会话右键菜单零干预 · 注入通道清单（R111，2026-12-06）=================
+     build 198 只从 CSS 两处移除 [role="menu"]，但 installMobileLayoutWatchdog 的 TARGET_SELECTOR
+     仍含该项，100ms 轮询把 DSH useAnchoredPosition 算好的 fixed 菜单 left/top/right/bottom/
+     maxHeight/overflow 全数改写 → 菜单落到屏幕左下角、归档项被裁切点不到。
+     🔴 借鉴 DSH Go「注入通道清单」：一次干预必须逐条核查全部通道，改一处不算改完——
+        ① CSS 定位块（max-height + transform，transform 会新建包含块）
+        ② shim_00 watchdog TARGET_SELECTOR（100ms inline 改写）
+        ③ 越界回收 clampOverlays 的 WD_SEL skip list（必须保留，两处一致放手）
+        ④ adjustElement 的会话菜单兜底 guard（能力降级：判据不确定就交还 DSH 原生）
+     任何一条漂移都判红。 */
+  {
+    const bundle = APP_JS;
+    const m = bundle.match(/var TARGET_SELECTOR = \[([\s\S]*?)\]\.join\(','\)/);
+    const sel = m ? m[1] : '';
+
+    // ① watchdog 选择器：会话菜单不得命中，其余菜单选择器必须原样保留
+    const noSessionMenu = sel.length > 0 && sel.indexOf("'[role=\"menu\"]'") === -1;
+    const othersKept = sel.indexOf("'[class*=\"menu\"]'") !== -1 && sel.indexOf("'[role=\"listbox\"]'") !== -1;
+
+    // ② CSS 定位块：以「仅移除会话菜单选择器」注释为锚，到 transform 结束这段不得出现 [role="menu"]
+    const cssMark = bundle.indexOf('仅移除会话菜单选择器');
+    const cssEnd = cssMark >= 0 ? bundle.indexOf('transform: translateZ(0);', cssMark) : -1;
+    const cssClean = cssMark >= 0 && cssEnd > cssMark &&
+      bundle.slice(cssMark, cssEnd).indexOf('[role="menu"]') === -1;
+
+    // ③ 越界回收 skip list：保留 [role="menu"] 才不会被 clampOverlays 二次改写
+    const wdAt = bundle.indexOf('var WD_SEL = ');
+    const wdSeg = wdAt >= 0 ? bundle.slice(wdAt, wdAt + 400) : '';
+    const skipKept = wdSeg.indexOf('[role="menu"]') !== -1;
+
+    // ④ 兜底 guard：即便选择器回归，adjustElement 也不碰纯 role=menu 的会话菜单
+    const guardOk = bundle.indexOf("el.getAttribute('role') === 'menu'") !== -1 &&
+      bundle.indexOf('[class*="menu" i]') !== -1;
+
+    const allOk = noSessionMenu && othersKept && cssClean && skipKept && guardOk;
+    chk(allOk,
+      '[菜单·R111] 会话菜单零干预 · 注入通道清单四条全绿',
+      allOk ? 'CSS 定位块 / watchdog 选择器 / 越界回收 skip list / 兜底 guard 一致放手'
+            : '🔴 通道漂移（watchdog命中=' + (!noSessionMenu) + ', 其余选择器丢失=' + (!othersKept) +
+              ', CSS 定位块污染=' + (!cssClean) + ', 越界回收 skip 丢失=' + (!skipKept) + ', 兜底 guard 丢失=' + (!guardOk) + '）');
+  }
+
   /* ================= 断言 9g：右侧抽屉几何守恒（R35，v1.0.134(103)）=================
      老总 2026-10-24 报障三症状：①右抽屉打开顶栏闪烁一下；②打开后功能按钮顶栏下移两个位置；
      ③关闭回主会话后右侧抽屉按钮超出屏幕。真机对拍实锤同根：DSH 自己会写 --dsh-statusbar
