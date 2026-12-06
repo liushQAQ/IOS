@@ -163,8 +163,8 @@ final class AboutViewController: UIViewController {
 
         let points = """
         【本版要点】
-        1. 修复了会话右键菜单错位、归档点不到的问题
-        2. 与 Safari 打开保持一致，菜单不再乱跑
+        1. 从网页源头修好了侧边栏被黑屏挡住的问题
+        2. 会话右键菜单定位与电脑端完全一致
         """
         textView.text = points
         textView.font = .preferredFont(forTextStyle: .subheadline)
