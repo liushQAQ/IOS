@@ -1,23 +1,23 @@
 {
   "version": "3.0",
-  "build": 202,
-  "updated_at": "2026-12-07 06:10:00",
-  "title": "v3.0(202) 修好侧边栏黑屏遮挡",
+  "build": 26,
+  "updated_at": "2026-12-07 06:15:00",
+  "title": "v3.0(26) 修好侧边栏黑屏遮挡",
   "changelog": "1. 从网页源头修好了侧边栏打开被黑屏挡住的问题 (3.0)\n2. 修复了会话菜单错位、归档点不到的问题 (3.0)\n3. 全App所有页面统一让出状态栏，不再顶穿 (2.2.36)",
-  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-202.tipa",
+  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-26.tipa",
   "tipa_mirrors": [
-    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-202.tipa",
-    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-202.tipa",
-    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-202.tipa",
-    "https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-202.tipa",
-    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-3.0-202.tipa"
+    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-26.tipa",
+    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-26.tipa",
+    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-26.tipa",
+    "https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-26.tipa",
+    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-3.0-26.tipa"
   ],
-  "size_bytes": 4967755,
+  "size_bytes": 4976609,
   "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v3.0",
-  "md5": "6ba609aafe431b4ad5e98c81a81e17d0"
+  "md5": "f0b678627f7ba021ca191ebb227f62d6"
 }
