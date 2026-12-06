@@ -1637,20 +1637,7 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
             '  opacity: 1;',
             '  pointer-events: auto;',
             '}',
-            '/* 🔴 R101（v2.2.27）：左抽屉官方坏遮罩中和（R98 注入遮罩方案作废替换）——',
-            '   11-19 电脑端换版（指纹 iwwdt9）把官方 drawerMask 搞成「232px 不透明近黑块且 z=1200',
-            '   压在抽屉面板 sidebarCol(z=71) 之上」= 老总真机「背景两个模块重叠」真因（零注入仿真',
-            '   直连 3083 复现，截图实锤）。修法 = 两层坏遮罩全部透明化中和（抽屉内容原生 z71 直接',
-            '   可见，仿真已证）；点外部关闭走 R101 JS 的 document 级监听 → closeDir() 官方按钮。',
-            '   零自建视觉模块、零 z/几何写入。 */',
-            '[data-sidebar-mask] {',
-            '  background: transparent !important;',
-            '  pointer-events: none !important;',
-            '}',
-            '[data-mobile-nav="backdrop"] {',
-            '  background: transparent !important;',
-            '  pointer-events: none !important;',
-            '}',
+            '/* 2026-12-07 老总令「从头修改」：R101 遮罩 CSS 中和已整体移除——web 源头已根治 drawerMask 错位，遮罩交还 web 下发的半透明黑原生样式，点遮罩关闭走 web 原生行为，与 Safari 一致 */',
             '/* v1.0.78：不再注入「返回对话」蓝按钮和右上角「✕」，旧版本残留的直接隐藏 */',
             '.dsh-mobile-back-to-chat-btn,',
             '.dsh-mobile-panel-close-btn,',
@@ -3433,29 +3420,13 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                 '.dsh-po-modal-container'
               ].join(',');
 
-              /* 🔴 R112（2026-12-06，老总真机「侧边栏打开黑蒙版挡住所有内容、点击无反应」根治）：
-                 DSH web 官方左抽屉遮罩 .vcssFG_drawerMask（232px 近黑块、z=1200）会压在侧边栏
-                 .sidebarCol（z=71）之上，把抽屉左半盖成黑块、只剩右侧一条露出图钉/齿轮
-                 （仿真 drawer_diag_430.png 与真机一比一，像素实测：0–232pt=rgb(21,21,21) 黑块、
-                 232–280pt 才是侧边栏本体）。R101 靠 CSS `[data-sidebar-mask]{background:transparent}`
-                 中和，但官方换版 / 属性变动 / 更高优先级 CSS 都会让它失效（老总真机正是失效态）。
-                 本兜底不赌 CSS：每轮用 inline !important 强制透明 + 不拦截点击，优先级高于任何
-                 外部 CSS，属性怎么变都命中。点外部关闭仍走 R101 document 捕获监听 → closeDir()，
-                 零新增视觉模块、零 z/几何写入。模型菜单/视图菜单等其余弹层零影响。 */
-              function neutralizeDrawerMask() {
-                try {
-                  var masks = document.querySelectorAll('[data-sidebar-mask], [data-mobile-nav="backdrop"]');
-                  for (var mi = 0; mi < masks.length; mi++) {
-                    var mk = masks[mi];
-                    if (mk.style.background !== 'transparent') mk.style.setProperty('background', 'transparent', 'important');
-                    if (mk.style.pointerEvents !== 'none') mk.style.setProperty('pointer-events', 'none', 'important');
-                  }
-                } catch (eNdm) {}
-              }
+              /* 🔴 2026-12-07 老总令「从头修改」：R112 遮罩 inline 中和已整体移除——
+                 web 源头(proxy.mjs 注入 CSS)已根治 drawerMask 错位（:first-child 选择器
+                 误命中遮罩的病根），app 遮罩完全交还 web 下发的正确样式，与 Safari 一致。
+                 app 内不再对遮罩做任何 inline 干预。 */
 
               function scanAndAdjust() {
                 if (window.innerWidth > 768) return;
-                neutralizeDrawerMask();
                 var candidates = document.querySelectorAll(TARGET_SELECTOR);
                 for (var i = 0; i < candidates.length; i++) {
                   var node = candidates[i];

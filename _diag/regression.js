@@ -1670,37 +1670,28 @@ const A_PLUGIN_PAGE = () => {
               ', CSS 定位块污染=' + (!cssClean) + ', 越界回收 skip 丢失=' + (!skipKept) + ', 兜底 guard 丢失=' + (!guardOk) + '）');
   }
 
-  /* ================= 断言 9g3：抽屉黑遮罩 JS 强制中和（R112，2026-12-06）=================
-     真机「侧边栏打开黑蒙版挡住所有内容、点击无反应」= DSH web 官方 drawerMask
-     232px 近黑块 z=1200 压在 sidebarCol(z=71) 之上。R101 靠 CSS `[data-sidebar-mask]{transparent}`
-     中和，但官方换版/属性变动/更高优先级 CSS 会让它失效（真机正是失效态，仿真
-     drawer_diag_430.png 一比一复现）。R112 注入通道清单（真机实际跑 Swift shims，不测陈旧
-     app_inject.js 副本）：
-        ① neutralizeDrawerMask 函数存在
-        ② 覆盖两个官方遮罩选择器 data-sidebar-mask / data-mobile-nav=backdrop
-        ③ inline !important 强制 background:transparent + pointer-events:none（不赌 CSS 优先级）
-        ④ scanAndAdjust 每轮调用（100ms watchdog + MutationObserver 驱动）
-        ⑤ R101 CSS 中和仍在（JS 是兜底，不删主通道）
-     任一条漂移判红。注意：本断言直接读 Swift 源码——闸门历史教训就是拿陈旧副本自欺。 */
+  /* ================= 断言 9g3：抽屉遮罩 app 层干预已清理（2026-12-07 老总令「从头修改」）=================
+     2026-12-07 定性：drawerMask 错位（232px 近黑块 z=1200 压 sidebarCol）病根在 DSH web 前端
+     `[data-mobile-nav="frame"] > :first-child` 选择器误命中遮罩（frame 首子节点已从 sidebarCol
+     变成 drawerMask）。web 源头（dsh-anywhere-hub proxy.mjs 注入 CSS，打开态限定）已根治。
+     app 层 R101 CSS 透明化 + R112 inline 中和必须整体移除——否则 inline/CSS !important 会盖掉
+     web 下发的正确样式，app 与 Safari 表现不一致。断言反转：确认清理彻底、无残留。
+        ① neutralizeDrawerMask 函数已删除
+        ② scanAndAdjust 不再调用它
+        ③ R101 的 [data-sidebar-mask]/[data-mobile-nav="backdrop"] 透明化 CSS 已删除
+     任一残留判红。点遮罩关闭抽屉走 web 原生行为。 */
   {
     const vcSrc = fs.readFileSync(path.join(DIR, '..', 'DSHios', 'ViewController.swift'), 'utf8');
-    const fnAt = vcSrc.indexOf('function neutralizeDrawerMask()');
-    const fnSeg = fnAt >= 0 ? vcSrc.slice(fnAt, fnAt + 900) : '';
-    const fnOk = fnAt >= 0;
-    const selOk = fnSeg.indexOf('[data-sidebar-mask]') !== -1 && fnSeg.indexOf('[data-mobile-nav="backdrop"]') !== -1;
-    const importantOk = fnSeg.indexOf("setProperty('background', 'transparent', 'important')") !== -1 &&
-      fnSeg.indexOf("setProperty('pointer-events', 'none', 'important')") !== -1;
-    const scanAt = vcSrc.indexOf('function scanAndAdjust()');
-    const scanSeg = scanAt >= 0 ? vcSrc.slice(scanAt, scanAt + 300) : '';
-    const wiredOk = scanSeg.indexOf('neutralizeDrawerMask()') !== -1;
-    const cssMainOk = vcSrc.indexOf('[data-sidebar-mask] {') !== -1 && vcSrc.indexOf('background: transparent !important') !== -1;
+    const fnGone = vcSrc.indexOf('function neutralizeDrawerMask()') === -1;
+    const callGone = vcSrc.indexOf('neutralizeDrawerMask()') === -1;
+    const cssGone = vcSrc.indexOf("[data-sidebar-mask] {") === -1 &&
+      vcSrc.indexOf("[data-mobile-nav=\"backdrop\"] {") === -1;
 
-    const allOk = fnOk && selOk && importantOk && wiredOk && cssMainOk;
+    const allOk = fnGone && callGone && cssGone;
     chk(allOk,
-      '[抽屉·R112] 黑遮罩 JS 强制中和 · 注入通道清单五条全绿',
-      allOk ? '函数/双选择器/inline!important/scanAndAdjust接线/R101 CSS主通道一致'
-            : '🔴 通道漂移（函数=' + fnOk + ', 双选择器=' + selOk + ', inline!important=' + importantOk +
-              ', scan接线=' + wiredOk + ', R101 CSS主通道=' + cssMainOk + '）');
+      '[抽屉·清理] 遮罩 app 层干预已整体移除 · 零残留',
+      allOk ? 'R101 CSS 与 R112 inline 中和均已清理，遮罩交还 web 原生（与 Safari 一致）'
+            : '🔴 遮罩干预残留（函数=' + !fnGone + ', 调用=' + !callGone + ', CSS=' + !cssGone + '）——会盖掉 web 下发的正确样式');
   }
 
   /* ================= 断言 9g：右侧抽屉几何守恒（R35，v1.0.134(103)）=================

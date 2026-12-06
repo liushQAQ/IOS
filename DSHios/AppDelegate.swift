@@ -10,7 +10,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         /// 展示版本（CFBundleShortVersionString）
         static let marketing = "3.0"
         /// 构建号（CFBundleVersion）
-        static let build = "202"
+        static let build = "27"
         /// 组合展示，如 v1.0.4 (4)
         static var display: String { "v\(marketing) (\(build))" }
     }
