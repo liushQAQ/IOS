@@ -1,11 +1,11 @@
 {
-  "version": "2.2.38",
+  "version": "2.2.39",
   "sizes": [
     "430x932",
     "393x852",
     "375x812"
   ],
-  "startedAt": "2026-12-06T12:40:23.660Z",
+  "startedAt": "2026-12-06T14:16:30.082Z",
   "dshFingerprint": "974obv",
   "dshAssets": 13,
   "domClasses": 0,
@@ -31,12 +31,12 @@
   "r63PanelCloseGuard": true,
   "r64ReopenGuard": true,
   "ok": true,
-  "pass": 113,
+  "pass": 114,
   "fail": 0,
   "failures": [],
   "blocked": [
     "[dock] 费用部件取样 — 60 秒内费用部件未出现 —— cm-* 为插件动态挂载，会话页死循环连坐（零注入裸页面同样复现，非 App 回归）"
   ],
-  "sourceHash": "5d035e3474a20687efe25d6b44a00f11500ccc208ae6483d42377d194f70b88c",
-  "finishedAt": "2026-12-06T12:43:16.546Z"
+  "sourceHash": "55c5a1b815015700ce0674aacd73f6edc2fa40aafbefd65a13db0b0e9093137b",
+  "finishedAt": "2026-12-06T14:19:24.814Z"
 }

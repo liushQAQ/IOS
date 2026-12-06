@@ -194,6 +194,7 @@
 □ 19. 判据候选集只收显式标记的主控地址，lastURL 不入列（C20/R109）→ 直连/免密入口的外部页真机不钻状态栏
 □ 20. 顶部约束恒 0，全 App 统一避让状态栏，禁止再引入「某页可全屏」特批（C21/R110）→ 任何页面都不钻状态栏
 □ 21. 会话右键菜单零干预：CSS 定位块 / watchdog TARGET_SELECTOR 均无 [role="menu"]，越界回收 WD_SEL 保留该项一致放手，adjustElement 有会话菜单兜底 guard（R111 注入通道清单）→ 菜单不跑左下角、归档点得到
+□ 22. 抽屉遮罩双中和在位：R101 CSS `[data-sidebar-mask]` 主通道 + `neutralizeDrawerMask()` JS inline!important 兜底（双选择器 + scanAndAdjust 接线），点外部关闭 document 捕获监听仍在（R112 注入通道清单）→ 侧边栏不被黑蒙版盖住、点击有反应
 ```
 
 ---

@@ -3433,8 +3433,29 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                 '.dsh-po-modal-container'
               ].join(',');
 
+              /* 🔴 R112（2026-12-06，老总真机「侧边栏打开黑蒙版挡住所有内容、点击无反应」根治）：
+                 DSH web 官方左抽屉遮罩 .vcssFG_drawerMask（232px 近黑块、z=1200）会压在侧边栏
+                 .sidebarCol（z=71）之上，把抽屉左半盖成黑块、只剩右侧一条露出图钉/齿轮
+                 （仿真 drawer_diag_430.png 与真机一比一，像素实测：0–232pt=rgb(21,21,21) 黑块、
+                 232–280pt 才是侧边栏本体）。R101 靠 CSS `[data-sidebar-mask]{background:transparent}`
+                 中和，但官方换版 / 属性变动 / 更高优先级 CSS 都会让它失效（老总真机正是失效态）。
+                 本兜底不赌 CSS：每轮用 inline !important 强制透明 + 不拦截点击，优先级高于任何
+                 外部 CSS，属性怎么变都命中。点外部关闭仍走 R101 document 捕获监听 → closeDir()，
+                 零新增视觉模块、零 z/几何写入。模型菜单/视图菜单等其余弹层零影响。 */
+              function neutralizeDrawerMask() {
+                try {
+                  var masks = document.querySelectorAll('[data-sidebar-mask], [data-mobile-nav="backdrop"]');
+                  for (var mi = 0; mi < masks.length; mi++) {
+                    var mk = masks[mi];
+                    if (mk.style.background !== 'transparent') mk.style.setProperty('background', 'transparent', 'important');
+                    if (mk.style.pointerEvents !== 'none') mk.style.setProperty('pointer-events', 'none', 'important');
+                  }
+                } catch (eNdm) {}
+              }
+
               function scanAndAdjust() {
                 if (window.innerWidth > 768) return;
+                neutralizeDrawerMask();
                 var candidates = document.querySelectorAll(TARGET_SELECTOR);
                 for (var i = 0; i < candidates.length; i++) {
                   var node = candidates[i];

@@ -1670,6 +1670,39 @@ const A_PLUGIN_PAGE = () => {
               ', CSS 定位块污染=' + (!cssClean) + ', 越界回收 skip 丢失=' + (!skipKept) + ', 兜底 guard 丢失=' + (!guardOk) + '）');
   }
 
+  /* ================= 断言 9g3：抽屉黑遮罩 JS 强制中和（R112，2026-12-06）=================
+     真机「侧边栏打开黑蒙版挡住所有内容、点击无反应」= DSH web 官方 drawerMask
+     232px 近黑块 z=1200 压在 sidebarCol(z=71) 之上。R101 靠 CSS `[data-sidebar-mask]{transparent}`
+     中和，但官方换版/属性变动/更高优先级 CSS 会让它失效（真机正是失效态，仿真
+     drawer_diag_430.png 一比一复现）。R112 注入通道清单（真机实际跑 Swift shims，不测陈旧
+     app_inject.js 副本）：
+        ① neutralizeDrawerMask 函数存在
+        ② 覆盖两个官方遮罩选择器 data-sidebar-mask / data-mobile-nav=backdrop
+        ③ inline !important 强制 background:transparent + pointer-events:none（不赌 CSS 优先级）
+        ④ scanAndAdjust 每轮调用（100ms watchdog + MutationObserver 驱动）
+        ⑤ R101 CSS 中和仍在（JS 是兜底，不删主通道）
+     任一条漂移判红。注意：本断言直接读 Swift 源码——闸门历史教训就是拿陈旧副本自欺。 */
+  {
+    const vcSrc = fs.readFileSync(path.join(DIR, '..', 'DSHios', 'ViewController.swift'), 'utf8');
+    const fnAt = vcSrc.indexOf('function neutralizeDrawerMask()');
+    const fnSeg = fnAt >= 0 ? vcSrc.slice(fnAt, fnAt + 900) : '';
+    const fnOk = fnAt >= 0;
+    const selOk = fnSeg.indexOf('[data-sidebar-mask]') !== -1 && fnSeg.indexOf('[data-mobile-nav="backdrop"]') !== -1;
+    const importantOk = fnSeg.indexOf("setProperty('background', 'transparent', 'important')") !== -1 &&
+      fnSeg.indexOf("setProperty('pointer-events', 'none', 'important')") !== -1;
+    const scanAt = vcSrc.indexOf('function scanAndAdjust()');
+    const scanSeg = scanAt >= 0 ? vcSrc.slice(scanAt, scanAt + 300) : '';
+    const wiredOk = scanSeg.indexOf('neutralizeDrawerMask()') !== -1;
+    const cssMainOk = vcSrc.indexOf('[data-sidebar-mask] {') !== -1 && vcSrc.indexOf('background: transparent !important') !== -1;
+
+    const allOk = fnOk && selOk && importantOk && wiredOk && cssMainOk;
+    chk(allOk,
+      '[抽屉·R112] 黑遮罩 JS 强制中和 · 注入通道清单五条全绿',
+      allOk ? '函数/双选择器/inline!important/scanAndAdjust接线/R101 CSS主通道一致'
+            : '🔴 通道漂移（函数=' + fnOk + ', 双选择器=' + selOk + ', inline!important=' + importantOk +
+              ', scan接线=' + wiredOk + ', R101 CSS主通道=' + cssMainOk + '）');
+  }
+
   /* ================= 断言 9g：右侧抽屉几何守恒（R35，v1.0.134(103)）=================
      老总 2026-10-24 报障三症状：①右抽屉打开顶栏闪烁一下；②打开后功能按钮顶栏下移两个位置；
      ③关闭回主会话后右侧抽屉按钮超出屏幕。真机对拍实锤同根：DSH 自己会写 --dsh-statusbar
