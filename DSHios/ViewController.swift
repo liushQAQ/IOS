@@ -6830,6 +6830,11 @@ final class ViewController: UIViewController, UIImagePickerControllerDelegate, U
                     continue;
                   }
                   if (cand.closest && (cand.closest('.dshp-dock') || cand.closest('[class*="sidebarCol"]') || cand.closest('[class*="rightbarCol"]') || cand.closest('[data-sidebar-right-open]') || cand.closest('[class*="composerStack"]') || cand.closest('[class*="header"]'))) continue;
+                  /* 🔴 2026-12-07 老总令「从头修改」：会话右键菜单零干预——凡 role=menu 自身/
+                     祖先/后代命中一律跳过，严禁本巡检把菜单钉到 left:10px/bottom:auto。
+                     菜单定位永远归 DSH 原生 JS，与 Safari 完全一致。 */
+                  if (cand.getAttribute && (cand.getAttribute('role') === 'menu' || cand.getAttribute('role') === 'listbox')) continue;
+                  if (cand.closest && (cand.closest('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper]') || cand.querySelector('[role="menu"], [role="listbox"]'))) continue;
                   if (cand.getAttribute('role') === 'dialog' && cand.querySelector('img')) continue;
                   var ccs = null;
                   try { ccs = getComputedStyle(cand); } catch (eCc) { continue; }
@@ -8299,6 +8304,14 @@ function applySidebarInset() {
                 if ((k & 127) === 127 && nowMs() - t0 > 30) break;
                 var e = cands[k];
                 if (e.closest && e.closest('[data-mobile-nav]')) continue;   // App 自身 chrome
+                /* 🔴 2026-12-07 老总令「从头修改」：会话菜单零干预收紧——wrapper（radix popper
+                   wrapper）不在 WD_SEL 里，菜单出屏时 wrapper 会被本回收强写 left:8px +
+                   overflow-y:auto，菜单一整个被钉死在左下角（真机截图实锤）。凡子树含
+                   [role=menu]/[role=listbox] 或自身是菜单弹层容器，一律跳过不回收。
+                   菜单出屏的治理交给 DSH 原生（Safari 实测原生定位正常）。 */
+                if (e.querySelector && e.querySelector('[role="menu"], [role="listbox"]')) continue;
+                if (e.getAttribute && (e.getAttribute('role') === 'menu' || e.getAttribute('role') === 'listbox')) continue;
+                if (e.closest && e.closest('[data-radix-popper-content-wrapper], [data-floating-ui-portal]') && e.querySelector('[class*="_surface_"], [class*="menu"]')) continue;
                 var isW = false;
                 try { isW = e.matches(WD_SEL); } catch (x) {}
                 if (isW) continue;                                          // 归 shim_00 watchdog 管

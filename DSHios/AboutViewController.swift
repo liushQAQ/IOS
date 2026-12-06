@@ -163,8 +163,8 @@ final class AboutViewController: UIViewController {
 
         let points = """
         【本版要点】
-        1. 从网页源头修好了侧边栏被黑屏挡住的问题
-        2. 会话右键菜单定位与电脑端完全一致
+        1. 修好了会话菜单和侧边栏被钉错位置的问题
+        2. 菜单定位完全交还网页原生，与 Safari 一致
         """
         textView.text = points
         textView.font = .preferredFont(forTextStyle: .subheadline)

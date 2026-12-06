@@ -1,9 +1,9 @@
 {
   "version": "3.0",
-  "build": 27,
+  "build": 28,
   "updated_at": "2026-12-07 06:45:00",
-  "title": "v3.0(27) 侧边栏黑蒙版根治+App补丁清理",
-  "changelog": "1. 从网页源头修好了侧边栏打开被黑屏挡住的问题 (3.0)\n2. 修复了会话菜单错位、归档点不到的问题 (3.0)\n3. 全App所有页面统一让出状态栏，不再顶穿 (2.2.36)",
+  "title": "v3.0(28) 会话菜单零干预收紧",
+  "changelog": "1. 修好了会话菜单和侧边栏被钉错位置的问题 (3.0)\n2. 从网页源头修好了侧边栏打开被黑屏挡住的问题 (3.0)\n3. 修复了会话菜单错位、归档点不到的问题 (2.2.38)",
   "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-27.tipa",
   "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-3.0-27.tipa",
   "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v3.0/DSHios-public-3.0-27.tipa",
