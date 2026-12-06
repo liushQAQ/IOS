@@ -1,23 +1,23 @@
 {
-  "version": "2.2.38",
-  "build": 200,
-  "updated_at": "2026-12-06 20:45:00",
-  "title": "v2.2.38(200) 修复会话菜单错位、归档点不到",
-  "changelog": "1. 修复了会话菜单错位、归档点不到的问题 (2.2.38)\n2. 全App所有页面统一让出状态栏，不再顶穿 (2.2.36)\n3. 修复了打开外部网页时内容仍顶进状态栏的问题 (2.2.35)",
-  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.38/DSHios-public-2.2.38-200.tipa",
+  "version": "2.2.39",
+  "build": 201,
+  "updated_at": "2026-12-06 22:30:00",
+  "title": "v2.2.39(201) 修复侧边栏黑蒙版挡住全部内容",
+  "changelog": "1. 修复了侧边栏打开后黑蒙版挡住所有内容、点击无反应的问题 (2.2.39)\n2. 修复了会话菜单错位、归档点不到的问题 (2.2.38)\n3. 全App所有页面统一让出状态栏，不再顶穿 (2.2.36)",
+  "tipa_url": "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+  "public_tipa_url": "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+  "tipa_url_fallback": "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.39/DSHios-public-2.2.39-201.tipa",
   "tipa_mirrors": [
-    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.38/DSHios-public-2.2.38-200.tipa",
-    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.38-200.tipa",
-    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.38/DSHios-public-2.2.38-200.tipa",
-    "https://github.com/liushQAQ/IOS/releases/download/v2.2.38/DSHios-public-2.2.38-200.tipa",
-    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.38-200.tipa"
+    "https://jsd.onmicrosoft.cn/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+    "https://gcore.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+    "https://testingcf.jsdelivr.net/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+    "https://ghfast.top/https://github.com/liushQAQ/IOS/releases/download/v2.2.39/DSHios-public-2.2.39-201.tipa",
+    "https://cdn.jsdmirror.com/gh/liushQAQ/IOS@personal/releases/DSHios-public-2.2.39-201.tipa",
+    "https://gh-proxy.com/https://github.com/liushQAQ/IOS/releases/download/v2.2.39/DSHios-public-2.2.39-201.tipa",
+    "https://github.com/liushQAQ/IOS/releases/download/v2.2.39/DSHios-public-2.2.39-201.tipa",
+    "https://liu-gw.tail2a9309.ts.net:8443/dl/DSHios-public-2.2.39-201.tipa"
   ],
-  "size_bytes": 4967158,
-  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.38",
-  "md5": "feb8959631a87c93d795cb0e9fe3aab1"
+  "size_bytes": 4967755,
+  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v2.2.39",
+  "md5": "6ba609aafe431b4ad5e98c81a81e17d0"
 }
