@@ -1,9 +1,9 @@
 {
-  "version": "1.0.14",
-  "build": 155,
-  "title": "v1.0.14 采集结果全在手机 App 上查看/复制/分享（抖音/小红书，不用电脑）",
-  "changelog": "1. 新增「📋 采集结果」按钮：采集完成后随时在 App 内查看每条的「平台 / 链接 / 文案」清单，读 Documents/ios_mcp_data/collect-latest.json，覆盖安装不丢；\n2. 一键「复制全部」把完整清单写入剪贴板（可粘贴到备忘录 / 微信）；「分享文件」把 collect-latest.json 与最新 collect-*.csv 交 UIActivityViewController 发到微信 / 备忘录 / 文件 App，iPad 走 presentAlertSafely 补 popover 锚点；\n3. 采集结束日志直出清单：saveCollectResults 落盘后逐条 log 回灌，不点按钮也能在日志区看结果；采集任务结束追加「点采集结果查看」引导；\n4. 全链路手机闭环：触发（主界面一句话 / CronEngine）→ 大脑（云 API，App「模型」页配置，手机直连）→ 驱动（手机本机 127.0.0.1:8090 ios-mcp）→ 采集执行（App 内 OCR / 剪贴板）→ 结果查看 / 复制 / 分享（本版补齐）→ 安装更新（App 内按 build 号比对 latest.json 下载 tipa）。不依赖电脑侧任何服务，联动 / 反向长轮询 / 6068 回推 / 微信通道 / port-manager 均未进入主链路；\n5. 抖音 / 小红书搜索采集、四层点击闭环、CollectGuard 节流风控沿用 v1.0.13，未改动；\n6. 限制：本机 Windows 无 Xcode，Swift 改动仅静态自审，编译验收由 CI（macOS runner）完成；「不封号」仍是概率压制，非确定性保证；ios-mcp 的 get_clipboard / set_clipboard / describe_screen 真机首次使用需校准。",
-  "tipa_url": "https://github.com/liushQAQ/IOS/releases/download/v1.0.14-mcp/ios-mcp-agent-public-1.0.14-155.tipa",
-  "public_tipa_url": "https://github.com/liushQAQ/IOS/releases/download/v1.0.14-mcp/ios-mcp-agent-public-1.0.14-155.tipa",
-  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v1.0.14-mcp"
+  "version": "1.0.15",
+  "build": 202,
+  "title": "v1.0.15 治「老走错路/根本不执行/我动一下它才动一下」",
+  "changelog": "1. 工具白名单：execute 的 default 分支只放行 toolSpecs 暴露过的工具，模型（或被屏幕文字带偏的模型）再也调不到 run_command 拿 shell；\n2. 元素清单按屏幕 bounds 过滤屏外节点，日志打印剔除数量，根治模型去点 @(x,1800) 这类屏外坐标；\n3. tap_id 改按 id 查表（过滤后 id 不连续，旧下标推算会点错人）；点前反查为空时不再硬点，直接抛错让模型重读清单；\n4. 模型只回文字不调工具时，追加「必须调用恰好一个工具」硬要求重发一次，仍失败才跳过并记日志（旧版静默 continue，看着像没执行）；\n5. max_tokens 1000→1500，并检查 finish_reason=length，参数被截断时明确报「输出被截断」，不再伪装成「编号不存在」；\n6. 连续 3 次 check=fail 不再 press_home + 清空历史（那会把走对的页面一键抹掉），改为保留进度、强制重读屏定位；\n7. 每步耗时日志：>8s 打 ⏱，>20s 打 ⚠️ 疑似被系统挂起，把「我动一下它才动一下」变成可观测事实；\n8. 保活修复：后台任务过期回调不再停掉音频（旧版 30 秒到期自断保活），新增 isIdleTimerDisabled 防熄屏；\n9. 限制：本机 Windows 无 Xcode，编译验收由 CI（macOS runner, run #202）完成。",
+  "tipa_url": "https://github.com/liushQAQ/IOS/releases/download/v1.0.15-mcp/ios-mcp-agent-public-1.0.15-202.tipa",
+  "public_tipa_url": "https://github.com/liushQAQ/IOS/releases/download/v1.0.15-mcp/ios-mcp-agent-public-1.0.15-202.tipa",
+  "release_url": "https://github.com/liushQAQ/IOS/releases/tag/v1.0.15-mcp"
 }
