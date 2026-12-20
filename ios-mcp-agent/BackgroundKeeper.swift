@@ -15,10 +15,19 @@ final class BackgroundKeeper {
 
         // 1. 申请系统短时后台任务兜底
         if bgTaskID == .invalid {
+            // 过期回调只回收 background task 名额，绝对不在这里停音频：
+            // 旧版直接 self?.stop()，后台 30 秒一到就把唯一的保活手段关掉，正是最需要它的时候自断
             bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "AgentExecution") { [weak self] in
-                self?.stop()
+                guard let self = self else { return }
+                if self.bgTaskID != .invalid {
+                    UIApplication.shared.endBackgroundTask(self.bgTaskID)
+                    self.bgTaskID = .invalid
+                }
             }
         }
+
+        // 2. 屏幕常亮：熄屏会让点击/输入被锁屏保护拦截
+        UIApplication.shared.isIdleTimerDisabled = true
 
         // 2. 激活音频会话 + 循环播放极微小静音 WAV
         do {
@@ -40,6 +49,7 @@ final class BackgroundKeeper {
     func stop() {
         audioPlayer?.stop()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        UIApplication.shared.isIdleTimerDisabled = false
         
         if bgTaskID != .invalid {
             UIApplication.shared.endBackgroundTask(bgTaskID)

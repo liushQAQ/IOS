@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // MARK: - 采集节流 / 拟人 / 风控（2026-11-10，抖音+小红书采集）
 // 默认保守。一键还原：把 enabled 置 false，则采集节奏与旧版逐字节等价（不做任何额外等待/拦截），
@@ -133,6 +134,26 @@ final class AgentRunner {
         "tap_id", "tap_screen", "tap_element", "swipe_screen", "long_press", "double_tap"
     ]
 
+    /// 工具白名单：只有 toolSpecs() 暴露过、并且确实走 ios-mcp 的动作才允许直转。
+    /// 防两类事故：①屏幕文字里的 prompt 注入让模型调 run_command 拿 shell；②模型幻觉出不存在的工具名。
+    private var allowedTools: Set<String> {
+        var s: Set<String> = [
+            "tap_screen", "tap_element", "input_text", "press_key", "swipe_screen",
+            "long_press", "double_tap", "launch_app", "press_home", "describe_screen",
+            "ocr_screen", "get_element_at_point", "wait_for_disappear", "wait_for_element",
+            "get_ui_elements", "get_frontmost_app", "get_screen_info", "wake_and_home",
+            "screenshot", "type_text"
+        ]
+        if isCollect { s.formUnion(["get_clipboard", "set_clipboard"]) }
+        return s
+    }
+
+    /// 屏幕尺寸（points）：ios-mcp 的 AX/OCR 坐标就是 screen points，可直接比较。
+    private var screenSize: (w: Double, h: Double) {
+        let s = UIScreen.main.bounds.size
+        return (Double(s.width), Double(s.height))
+    }
+
     // 采集态（2026-11-10）：搜索 → 逐条采链接+文案 → 去重 → 结构化落盘
     private var collected: [CollectedItem] = []
     private var seenLinks: Set<String> = []
@@ -201,8 +222,18 @@ final class AgentRunner {
                 }
 
                 // ① 取全量元素树 + 前台 App
+                let stepStartedAt = Date()
                 let rawTree = (try? await mcp.call("get_ui_elements")) ?? ""
-                let elements = ElementParser.parse(raw: rawTree)
+                let allElements = ElementParser.parse(raw: rawTree)
+                let size = screenSize
+                // 只保留落在屏幕内的元素：被滚出可视区/别的 window 的节点坐标点不到，
+                // 留在清单里只会诱导模型去点 @(x, 1800) 这种屏外坐标
+                let elements = allElements.filter {
+                    $0.x >= 0 && $0.y >= 0 && $0.x <= size.w && $0.y <= size.h
+                }
+                if allElements.count != elements.count {
+                    log("  🧹 已剔除 \(allElements.count - elements.count) 个屏外元素（共 \(allElements.count)）")
+                }
                 let fgBefore = (try? await mcp.call("get_frontmost_app")) ?? ""
                 let used = Array(elements.prefix(elementListMax))
 
@@ -247,28 +278,39 @@ final class AgentRunner {
                     history.append("第\(step)步模型调用失败(\(error.localizedDescription))，需重试")
                     continue
                 }
-                guard let call = firstToolCall(message) else {
-                    let text = message["content"] as? String ?? ""
-                    log("第 \(step) 步思考: \(text.prefix(60))")
-                    history.append("第\(step)步无动作，需重新输出动作")
-                    continue
+                var resolvedCall = firstToolCall(message)
+                if resolvedCall == nil {
+                    // 弱模型经常只输出文字不调工具，旧版直接 continue 静默烧步数，界面看着像"根本没执行"。
+                    // 这里强制重发一次，并明确禁止只说话。
+                    let said = message["content"] as? String ?? ""
+                    log("  ⚠️ 第 \(step) 步只回了文字没调工具，强制重发一次: \(said.prefix(40))")
+                    let nudge = userText + "\n\n【系统硬要求】你上一条只输出了文字，没有调用任何工具。现在必须恰好调用一个工具（tap_id / tap_element / tap_screen / input_text / press_key / swipe_screen / launch_app / press_home / describe_screen / ocr_screen / get_element_at_point / wait_for_disappear / done / fail），禁止只说话、禁止空回复。"
+                    if let retry = try? await chat(nudge) {
+                        resolvedCall = firstToolCall(retry)
+                    }
+                    if resolvedCall == nil {
+                        log("  ❌ 重发仍无工具调用，跳过本步")
+                        history.append("第\(step)步连续两次未输出动作，脚本跳过")
+                        continue
+                    }
                 }
+                guard let call = resolvedCall else { continue }
                 let name = call.name
                 let args = call.arguments
                 log("👉 步骤 \(step): \(name) \(short(args))")
 
-                // ⑤ check 核对：模型自报 fail 计数；连续失败强制回主屏并清空历史
+                // ⑤ check 核对：模型自报 fail 计数；连续失败改为强制重读屏定位（保留进度，不回主屏）
                 let check = (args["check"] as? String ?? "").lowercased()
                 if check == "fail" { failStreak += 1 } else { failStreak = 0 }
                 if failStreak >= checkFailLimit && name != "press_home" {
-                    log("连续 \(failStreak) 步核对失败，强制回主屏重来并清空历史")
-                    _ = try? await mcp.call("press_home")
+                    // 旧版在这里 press_home + 清空历史，会把已经走对的页面和上下文一键抹掉，
+                    // 表现为"好不容易进去又回桌面重来"。改为保留进度，强制重新读屏定位。
+                    log("连续 \(failStreak) 步核对失败：保留当前进度，不强制回主屏，改为强制重新读屏后再决策")
                     failStreak = 0
                     noChangeStreak = 0
                     actionAttempts.removeAll()
-                    history.removeAll()          // 治「回主屏→再瞎点→再回主屏」死循环
-                    hardRule = ""
-                    lastFact = "【脚本实测】连续核对失败，已强制回主屏并清空历史，从零重新拆任务。"
+                    hardRule = "连续 \(checkFailLimit) 次核对失败。禁止 press_home 无脑重来，也禁止原样重试上一动作；下一步必须先 describe_screen 或重新读元素清单，确认当前真实页面后，再换入口或点正确编号。"
+                    lastFact = "【脚本实测】连续核对失败，脚本已要求重新读屏定位，历史进度保留。"
                     await waitUIStable()
                     continue
                 }
@@ -369,6 +411,15 @@ final class AgentRunner {
                     }
                 }
 
+                // ⑩ 单步计时：超过 8 秒说明被网络/界面拖住，超过 20 秒基本可以判定 App 被系统挂起过，
+                // 这条日志是把"我动一下它才动一下"变成可观测事实的最直接手段
+                let stepElapsed = Date().timeIntervalSince(stepStartedAt)
+                if stepElapsed > 20 {
+                    log("⚠️ 第\(step)步耗时 \(String(format: "%.1f", stepElapsed))s：疑似被系统挂起或请求卡死过")
+                } else if stepElapsed > 8 {
+                    log("⏱ 第\(step)步耗时 \(String(format: "%.1f", stepElapsed))s（含等界面稳定）")
+                }
+
                 history.append("第\(step)步: \(name) \(short(args))")
                 history.append("  └ 实测: \(lastFact.replacingOccurrences(of: "【脚本实测·上一步】", with: ""))")
                 if let res = result, !res.isEmpty {
@@ -418,13 +469,17 @@ final class AgentRunner {
     private func execute(name: String, args: [String: Any], elements: [UIElementItem], log: (String) -> Void) async throws -> String? {
         switch name {
         case "tap_id":
-            guard let id = intValue(args["id"]), id >= 1, id <= elements.count else {
-                throw MCPError.tool("元素编号 #\(args["id"] ?? "") 不存在（本屏清单共 \(elements.count) 个）")
+            // 按 id 查表（不做下标推算）：清单已过滤屏外元素，id 不再连续，下标会点错人
+            guard let id = intValue(args["id"]),
+                  let el = elements.first(where: { $0.id == id }) else {
+                throw MCPError.tool("元素编号 #\(args["id"] ?? "") 不在当前清单内（本屏 \(elements.count) 个），请重读清单换编号")
             }
-            let el = elements[id - 1]
             let x = Int(el.x), y = Int(el.y)
             let probe = (try? await mcp.call("get_element_at_point", arguments: ["x": x, "y": y])) ?? ""
-            log("  tap_id #\(id) [\(el.label)] @(\(x),\(y)) 点前反查: \(probe.isEmpty ? "无返回" : String(probe.prefix(120)))")
+            guard !probe.isEmpty else {
+                throw MCPError.tool("编号 #\(id) [\(el.label)] @(\(x),\(y)) 点前反查为空：该坐标当前没有元素，清单已过期。请重新读屏后用新编号点击。")
+            }
+            log("  tap_id #\(id) [\(el.label)] @(\(x),\(y)) 点前反查: \(String(probe.prefix(120)))")
             _ = try await mcp.call("tap_screen", arguments: ["x": x, "y": y])
             return nil
 
@@ -432,9 +487,11 @@ final class AgentRunner {
             let x = intValue(args["x"]) ?? 0
             let y = intValue(args["y"]) ?? 0
             let probe = (try? await mcp.call("get_element_at_point", arguments: ["x": x, "y": y])) ?? ""
-            log("  tap_screen (\(x),\(y)) 点前反查: \(probe.isEmpty ? "无返回" : String(probe.prefix(120)))")
+            log("  tap_screen (\(x),\(y)) 点前反查: \(probe.isEmpty ? "该点无元素" : String(probe.prefix(120)))")
             _ = try await mcp.call("tap_screen", arguments: ["x": x, "y": y])
-            return nil
+            return probe.isEmpty
+                ? "【脚本实测】坐标 (\(x),\(y)) 点前反查为空（该点没有可点元素），已按坐标点击；若下一步画面无变化，改回按 #编号点击。"
+                : nil
 
         case "tap_element":
             // 归一化全等优先 → 包含时选最短标签（避「通用设置」这类静态长标签）→ 否则交服务端
@@ -445,7 +502,10 @@ final class AgentRunner {
                 log("  📍 命中元素 [\(matched.label)] #\(matched.id) @(\(x),\(y)) 点前反查: \(probe.isEmpty ? "无返回" : String(probe.prefix(120)))")
                 _ = try await mcp.call("tap_screen", arguments: ["x": x, "y": y])
             } else {
-                _ = try await mcp.call("tap_element", arguments: args)
+                // 兜底直转服务端时同样过滤掉 check/think/reason，否则严格校验参数的服务端会 400
+                var fwd: [String: Any] = [:]
+                for (k, v) in args where k != "check" && k != "think" && k != "reason" { fwd[k] = v }
+                _ = try await mcp.call("tap_element", arguments: fwd)
             }
             return nil
 
@@ -472,6 +532,10 @@ final class AgentRunner {
             return saveCollectResults(log: log)
 
         default:
+            // 白名单外一律拦截：否则模型（或被屏幕文字带偏的模型）能直接调 run_command 拿到 shell
+            guard allowedTools.contains(name) else {
+                throw MCPError.tool("工具 \(name) 不在白名单内，脚本已拦截（可用动作见系统提示的工具列表）")
+            }
             // 其余工具（含收敛后的读类工具）去掉 check/think/reason 后直转 ios-mcp
             var fwd: [String: Any] = [:]
             for (k, v) in args where k != "check" && k != "think" && k != "reason" {
@@ -722,7 +786,7 @@ final class AgentRunner {
         let payload: [String: Any] = [
             "model": config.llmModel,
             "temperature": 0.1,
-            "max_tokens": 1000,   // 旧 600：四层新增 check/think/实测块，放宽防截断
+            "max_tokens": 1500,   // 旧 1000：check/think/实测块 + 长文案容易把 arguments 截断成非法 JSON
             "messages": [
                 ["role": "system", "content": systemPrompt],
                 ["role": "user", "content": userText]
@@ -738,7 +802,14 @@ final class AgentRunner {
         }
         let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let choices = obj?["choices"] as? [[String: Any]]
-        return (choices?.first?["message"] as? [String: Any]) ?? [:]
+        guard let first = choices?.first else {
+            let preview = String((String(data: data, encoding: .utf8) ?? "").prefix(120))
+            throw MCPError.badResponse("模型返回里没有 choices（原样: \(preview)）")
+        }
+        if let fr = first["finish_reason"] as? String, fr == "length" {
+            throw MCPError.badResponse("模型输出被 max_tokens 截断（finish_reason=length），工具参数可能不完整：请压缩 reason/think，或把长文本拆成多次 input_text")
+        }
+        return (first["message"] as? [String: Any]) ?? [:]
     }
 
     private struct ToolCall { let name: String; let arguments: [String: Any] }
